@@ -116,3 +116,36 @@ printf("%12s | %10s %10s", "", "Pred D=0", "Pred D=1");
 printf("%s", repmat('-', 1, 36));
 printf("%12s | %10d %10d", "True D=0", conf_mat_2f(1,1), conf_mat_2f(1,2));
 printf("%12s | %10d %10d", "True D=1", conf_mat_2f(2,1), conf_mat_2f(2,2));
+
+
+% part 3.a 
+names = ["sex","cp","fbs","exang"];
+values = {[0 1], 1:4, [0 1], [0 1]};
+alpha = 1;
+P_NB = cell(4,1);   % row: feature value, column: D=0, D=1
+
+printf("\n--- Part 3.a: Class-Conditional PMFs (Laplace, alpha=1) ---");
+for j = 1:4
+    v = values{j};
+    K = numel(v);
+    P_NB{j} = zeros(K,2);
+    for d = 0:1
+        n_d = sum(D_train == d);
+        for k = 1:K
+            c = sum(reduced_training_data(:,j) == v(k) & D_train == d);
+            P_NB{j}(k,d+1) = (c + alpha) / (n_d + alpha*K);
+        end
+    end
+    disp(sum(P_NB{j}));   % control: [1 1]
+end
+printf("\n--- Part 3.a: Class-Conditional PMFs (Laplace, alpha=1) ---");
+printf("%-8s | %5s | %10s | %10s", "Feature", "Value", "P(v|D=0)", "P(v|D=1)");
+printf("%s", repmat('-', 1, 42));
+for j = 1:4
+    v = values{j};
+    for k = 1:numel(v)
+        printf("%-8s | %5d | %10.4f | %10.4f", names(j), v(k), P_NB{j}(k,1), P_NB{j}(k,2));
+    end
+    printf("%-8s | %5s | %10.4f | %10.4f", "", "Total", sum(P_NB{j}(:,1)), sum(P_NB{j}(:,2)));
+    printf("%s", repmat('-', 1, 42));
+end
