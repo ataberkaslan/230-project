@@ -219,3 +219,23 @@ $$\widehat{P}(X = x \mid D = 0) = \frac{n_{x,0} + 1}{111 + 32} = \frac{n_{x,0} +
 | thal | 6 | 0.0614 | 0.1087 |
 | thal | 7 | 0.1930 | 0.6196 |
 | **thal** | **Total** | **1.0000** | **1.0000** |
+
+
+### Part 4.c: Naive Bayes (13 Features) Results
+
+**Test Accuracy:** 0.8660 (84 / 97) [86.60%]
+
+#### Confusion Matrix (Rows: True D, Columns: Predicted D)
+
+|  | Pred D=0 | Pred D=1 |
+|:---|---:|---:|
+| **True D=0** | 46 | 3 |
+| **True D=1** | 10 | 38 |
+
+#### Comparison
+
+| Model | Test Accuracy |
+|:---|---:|
+| Joint PMF (4 features) | 79.38% |
+| Naive Bayes (4 features) | 78.35% |
+| Naive Bayes (13 features) | **86.60%** |
