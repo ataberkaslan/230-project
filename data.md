@@ -152,3 +152,13 @@ $$\widehat{P}(X = x \mid D = 0) = \frac{n_{x,0} + 1}{111 + 32} = \frac{n_{x,0} +
 | **True D=1** | 12 | 36 |
 
 **Different predictions (Joint vs NB):** 5
+
+### Part 4.a: Tertile Discretization
+
+| Feature | t1 | t2 | Train Counts |
+|:--------|---:|---:|:------------|
+| age | 51.000 | 59.000 | 69, 69, 62 |
+| trestbps | 124.167 | 140.000 | 67, 82, 51 |
+| chol | 226.167 | 268.833 | 67, 66, 67 |
+| thalach | 143.000 | 162.000 | 68, 72, 60 |
+| oldpeak | 0.117 | 1.400 | 67, 71, 62 |
