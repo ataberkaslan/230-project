@@ -149,3 +149,121 @@ for j = 1:4
     printf("%-8s | %5s | %10.4f | %10.4f", "", "Total", sum(P_NB{j}(:,1)), sum(P_NB{j}(:,2)));
     printf("%s", repmat('-', 1, 42));
 end
+
+
+% part 3.b
+score_NB = [P_D0 * ones(num_test,1), P_D1 * ones(num_test,1)];  
+
+for j = 1:4
+    [~, idx] = ismember(reduced_test_data(:,j), values{j});  
+    score_NB = score_NB .* P_NB{j}(idx,:);                   
+end
+
+D_pred_NB = double(score_NB(:,2) >= score_NB(:,1));  
+
+num_correct_NB = sum(D_pred_NB == D_test);
+accuracy_NB = num_correct_NB / num_test;
+
+conf_mat_NB = [
+    sum(D_test == 0 & D_pred_NB == 0), sum(D_test == 0 & D_pred_NB == 1);
+    sum(D_test == 1 & D_pred_NB == 0), sum(D_test == 1 & D_pred_NB == 1)
+];
+
+printf("\n--- Part 3.c: Naive Bayes Classifier Results ---");
+printf("Test Accuracy: %.4f (%d / %d) [%.2f%%]", accuracy_NB, num_correct_NB, num_test, accuracy_NB*100);
+printf("\nConfusion Matrix (Rows: True D, Cols: Predicted D):");
+printf("%12s | %10s %10s", "", "Pred D=0", "Pred D=1");
+printf("%s", repmat('-', 1, 36));
+printf("%12s | %10d %10d", "True D=0", conf_mat_NB(1,1), conf_mat_NB(1,2));
+printf("%12s | %10d %10d", "True D=1", conf_mat_NB(2,1), conf_mat_NB(2,2));
+printf("\nDifferent predictions (Joint vs NB): %d", sum(D_pred ~= D_pred_NB));
+% part 4.a discretization using training tertiles
+num_cols = [1 4 5 8 10];            
+cat_cols = [2 3 6 7 9 11 12 13];    
+num_names = ["age","trestbps","chol","thalach","oldpeak"];
+
+train_disc = training_data;         
+test_disc  = test_data;
+thresholds = zeros(numel(num_cols), 2);
+
+printf("\n--- Part 4.a: Tertile Discretization ---");
+printf("%-9s | %8s | %8s | %-14s", "Feature", "t1", "t2", "Train counts");
+
+for i = 1:numel(num_cols)
+    col = num_cols(i);
+
+    t = quantile(training_data(:,col), [1/3 2/3]);
+    thresholds(i,:) = t;
+
+    train_disc(:,col) = 1 + (training_data(:,col) > t(1)) + (training_data(:,col) > t(2));
+    test_disc(:,col)  = 1 + (test_data(:,col)     > t(1)) + (test_data(:,col)     > t(2));
+
+    printf("%-9s | %8.3f | %8.3f | %3d %3d %3d", num_names(i), t(1), t(2), ...
+        sum(train_disc(:,col)==1), sum(train_disc(:,col)==2), sum(train_disc(:,col)==3));
+end
+
+% part 4.b conditional PMFs for all 13 features (Laplace, alpha=1)
+all_names = ["age","sex","cp","trestbps","chol","fbs","restecg", ...
+             "thalach","exang","oldpeak","slope","ca","thal"];
+
+all_values = {1:3, [0 1], 1:4, 1:3, 1:3, [0 1], [0 1 2], ...
+              1:3, [0 1], 1:3, 1:3, 0:3, [3 6 7]};
+
+alpha = 1;
+P_all = cell(13,1);
+
+printf("\n--- Part 4.b: Class-Conditional PMFs (13 features) ---");
+printf("%-9s | %5s | %10s | %10s", "Feature", "Value", "P(v|D=0)", "P(v|D=1)");
+printf("%s", repmat('-', 1, 43));
+
+for j = 1:13
+    v = all_values{j};
+    K = numel(v);
+    P_all{j} = zeros(K,2);
+
+    for d = 0:1
+        n_d = sum(D_train == d);
+        for k = 1:K
+            c = sum(train_disc(:,j) == v(k) & D_train == d);
+            P_all{j}(k,d+1) = (c + alpha) / (n_d + alpha*K);
+        end
+    end
+
+    for k = 1:K
+        printf("%-9s | %5d | %10.4f | %10.4f", all_names(j), v(k), P_all{j}(k,1), P_all{j}(k,2));
+    end
+    printf("%-9s | %5s | %10.4f | %10.4f", "", "Total", sum(P_all{j}(:,1)), sum(P_all{j}(:,2)));
+    printf("%s", repmat('-', 1, 43));
+end
+
+% part 4.c naive Bayes (13 features) on the test set
+score_NB13 = [P_D0 * ones(num_test,1), P_D1 * ones(num_test,1)];
+
+for j = 1:13
+    [found, idx] = ismember(test_disc(:,j), all_values{j});
+    assert(all(found), "Unknown category in feature %d", j);
+    score_NB13 = score_NB13 .* P_all{j}(idx,:);
+end
+
+D_pred_NB13 = double(score_NB13(:,2) >= score_NB13(:,1));
+
+num_correct_NB13 = sum(D_pred_NB13 == D_test);
+accuracy_NB13 = num_correct_NB13 / num_test;
+
+conf_mat_NB13 = [
+    sum(D_test == 0 & D_pred_NB13 == 0), sum(D_test == 0 & D_pred_NB13 == 1);
+    sum(D_test == 1 & D_pred_NB13 == 0), sum(D_test == 1 & D_pred_NB13 == 1)
+];
+
+printf("\n--- Part 4.c: Naive Bayes (13 features) Results ---");
+printf("Test Accuracy: %.4f (%d / %d) [%.2f%%]", accuracy_NB13, num_correct_NB13, num_test, accuracy_NB13*100);
+printf("\nConfusion Matrix (Rows: True D, Cols: Predicted D):");
+printf("%12s | %10s %10s", "", "Pred D=0", "Pred D=1");
+printf("%s", repmat('-', 1, 36));
+printf("%12s | %10d %10d", "True D=0", conf_mat_NB13(1,1), conf_mat_NB13(1,2));
+printf("%12s | %10d %10d", "True D=1", conf_mat_NB13(2,1), conf_mat_NB13(2,2));
+
+printf("\n--- Comparison ---");
+printf("Joint PMF (4 features): %.2f%%", accuracy_2f*100);
+printf("Naive Bayes (4 features): %.2f%%", accuracy_NB*100);
+printf("Naive Bayes (13 features): %.2f%%", accuracy_NB13*100);
