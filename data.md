@@ -138,3 +138,17 @@ $$\widehat{P}(X = x \mid D = 0) = \frac{n_{x,0} + 1}{111 + 32} = \frac{n_{x,0} +
 | exang | 0 | 0.8230 | 0.4396 |
 | exang | 1 | 0.1770 | 0.5604 |
 | **exang** | **Total** | **1.0000** | **1.0000** |
+
+
+### Part 3.c: Naive Bayes Classifier Results
+
+**Test Accuracy:** 0.7835 (76 / 97) [78.35%]
+
+#### Confusion Matrix (Rows: True D, Columns: Predicted D)
+
+|  | Pred D=0 | Pred D=1 |
+|:---|---:|---:|
+| **True D=0** | 40 | 9 |
+| **True D=1** | 12 | 36 |
+
+**Different predictions (Joint vs NB):** 5
