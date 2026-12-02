@@ -267,3 +267,75 @@ printf("\n--- Comparison ---");
 printf("Joint PMF (4 features): %.2f%%", accuracy_2f*100);
 printf("Naive Bayes (4 features): %.2f%%", accuracy_NB*100);
 printf("Naive Bayes (13 features): %.2f%%", accuracy_NB13*100);
+
+
+% part 5.a one-hot expansion
+X_train = [];
+X_test  = [];
+col_names = strings(1,0);
+
+for j = 1:13
+    if ismember(j, cat_cols)
+        v = all_values{j};
+        X_train = [X_train, double(training_data(:,j) == v)];
+        X_test  = [X_test,  double(test_data(:,j) == v)];
+        col_names = [col_names, all_names(j) + "_" + string(v)];
+    else
+        X_train = [X_train, training_data(:,j)];
+        X_test  = [X_test,  test_data(:,j)];
+        col_names = [col_names, all_names(j)];
+    end
+end
+
+printf("\n--- Part 5.a: One-Hot Expansion ---");
+printf("Training matrix: %d x %d", size(X_train,1), size(X_train,2));
+printf("Test matrix:     %d x %d", size(X_test,1), size(X_test,2));
+for k = 1:numel(col_names)
+    printf("X%-2d : %s", k, col_names(k));
+end
+% PART 5.b - Correlation ranking (training data only)
+D_train = training_data(:,14);
+n_feat = size(X_train,2);
+
+rho = zeros(1,n_feat);
+for k = 1:n_feat
+    R = corrcoef(X_train(:,k), D_train);
+    rho(k) = R(1,2);
+end
+
+
+owner = [];
+for j = 1:13
+    if ismember(j, cat_cols)
+        owner = [owner, j*ones(1,numel(all_values{j}))];
+    else
+        owner = [owner, j];
+    end
+end
+
+[~, order] = sort(abs(rho), 'descend');
+
+printf("\n--- Part 5.b: Feature Ranking by |rho| ---");
+printf("%4s | %4s | %-10s | %8s", "Rank", "Col", "Name", "rho");
+for r = 1:n_feat
+    k = order(r);
+    printf("%4d | X%-3d | %-10s | %+8.4f", r, k, col_names(k), rho(k));
+end
+
+K_list = [4 6 8 10 13];
+distinct = true;
+selected = cell(numel(K_list),1);
+
+for i = 1:numel(K_list)
+    K = K_list(i);
+    sel = []; used = [];
+    for k = order
+        if ~distinct || ~ismember(owner(k), used)
+            sel(end+1) = k;
+            used(end+1) = owner(k);
+            if numel(sel) == K, break; end
+        end
+    end
+    selected{i} = sel;
+    printf("K = %2d: %s", K, strjoin(col_names(sel), ", "));
+end
