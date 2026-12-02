@@ -239,3 +239,83 @@ $$\widehat{P}(X = x \mid D = 0) = \frac{n_{x,0} + 1}{111 + 32} = \frac{n_{x,0} +
 | Joint PMF (4 features) | 79.38% |
 | Naive Bayes (4 features) | 78.35% |
 | Naive Bayes (13 features) | **86.60%** |
+### Part 5.a: One-Hot Expansion
+
+- **Training matrix:** 200 × 28
+- **Test matrix:** 97 × 28
+
+| Column | Feature |
+|:---:|:---|
+| X1 | age |
+| X2 | sex_0 |
+| X3 | sex_1 |
+| X4 | cp_1 |
+| X5 | cp_2 |
+| X6 | cp_3 |
+| X7 | cp_4 |
+| X8 | trestbps |
+| X9 | chol |
+| X10 | fbs_0 |
+| X11 | fbs_1 |
+| X12 | restecg_0 |
+| X13 | restecg_1 |
+| X14 | restecg_2 |
+| X15 | thalach |
+| X16 | exang_0 |
+| X17 | exang_1 |
+| X18 | oldpeak |
+| X19 | slope_1 |
+| X20 | slope_2 |
+| X21 | slope_3 |
+| X22 | ca_0 |
+| X23 | ca_1 |
+| X24 | ca_2 |
+| X25 | ca_3 |
+| X26 | thal_3 |
+| X27 | thal_6 |
+| X28 | thal_7 |
+
+---
+
+### Part 5.b: Feature Ranking by |ρ|
+
+| Rank | Col | Name | ρ |
+|---:|:---:|:---|---:|
+| 1 | X26 | thal_3 | -0.4857 |
+| 2 | X7 | cp_4 | +0.4857 |
+| 3 | X28 | thal_7 | +0.4494 |
+| 4 | X22 | ca_0 | -0.4400 |
+| 5 | X15 | thalach | -0.4252 |
+| 6 | X16 | exang_0 | -0.4084 |
+| 7 | X17 | exang_1 | +0.4084 |
+| 8 | X19 | slope_1 | -0.3737 |
+| 9 | X18 | oldpeak | +0.3725 |
+| 10 | X20 | slope_2 | +0.3553 |
+| 11 | X6 | cp_3 | -0.3343 |
+| 12 | X3 | sex_1 | +0.2739 |
+| 13 | X2 | sex_0 | -0.2739 |
+| 14 | X25 | ca_3 | +0.2398 |
+| 15 | X24 | ca_2 | +0.2351 |
+| 16 | X23 | ca_1 | +0.1926 |
+| 17 | X1 | age | +0.1885 |
+| 18 | X5 | cp_2 | -0.1812 |
+| 19 | X9 | chol | +0.1541 |
+| 20 | X12 | restecg_0 | -0.1487 |
+| 21 | X14 | restecg_2 | +0.1466 |
+| 22 | X8 | trestbps | +0.1393 |
+| 23 | X27 | thal_6 | +0.0888 |
+| 24 | X4 | cp_1 | -0.0842 |
+| 25 | X21 | slope_3 | +0.0326 |
+| 26 | X13 | restecg_1 | +0.0111 |
+| 27 | X11 | fbs_1 | +0.0057 |
+| 28 | X10 | fbs_0 | -0.0057 |
+
+#### Selected Features for Different K Values
+
+| K | Selected Features |
+|---:|:---|
+| 4 | thal_3, cp_4, ca_0, thalach |
+| 6 | thal_3, cp_4, ca_0, thalach, exang_0, slope_1 |
+| 8 | thal_3, cp_4, ca_0, thalach, exang_0, slope_1, oldpeak, sex_1 |
+| 10 | thal_3, cp_4, ca_0, thalach, exang_0, slope_1, oldpeak, sex_1, age, chol |
+| 13 | thal_3, cp_4, ca_0, thalach, exang_0, slope_1, oldpeak, sex_1, age, chol, restecg_0, trestbps, fbs_1 |
