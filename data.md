@@ -120,7 +120,11 @@ $$\widehat{P}(X = x \mid D = 0) = \frac{n_{x,0} + 1}{111 + 32} = \frac{n_{x,0} +
 
 
 
-### Part 3.a: Class-Conditional PMFs (Laplace, α = 1)
+---
+
+## Phase 3: Naive Bayes Classifier (Same 4 Features)
+
+### Part 3.a — Class-Conditional PMFs (Laplace, $\alpha = 1$)
 
 | Feature | Value | P(v\|D=0) | P(v\|D=1) |
 |:--------|------:|----------:|----------:|
@@ -153,7 +157,11 @@ $$\widehat{P}(X = x \mid D = 0) = \frac{n_{x,0} + 1}{111 + 32} = \frac{n_{x,0} +
 
 **Different predictions (Joint vs NB):** 5
 
-### Part 4.a: Tertile Discretization
+---
+
+## Phase 4: Naive Bayes Classifier (All 13 Input Features)
+
+### Part 4.a — Tertile Discretization
 
 | Feature | t1 | t2 | Train Counts |
 |:--------|---:|---:|:------------|
@@ -239,7 +247,12 @@ $$\widehat{P}(X = x \mid D = 0) = \frac{n_{x,0} + 1}{111 + 32} = \frac{n_{x,0} +
 | Joint PMF (4 features) | 79.38% |
 | Naive Bayes (4 features) | 78.35% |
 | Naive Bayes (13 features) | **86.60%** |
-### Part 5.a: One-Hot Expansion
+
+---
+
+## Phase 5: Feature Selection and Logistic Regression
+
+### Part 5.a — One-Hot Expansion
 
 - **Training matrix:** 200 × 28
 - **Test matrix:** 97 × 28
@@ -281,13 +294,13 @@ $$\widehat{P}(X = x \mid D = 0) = \frac{n_{x,0} + 1}{111 + 32} = \frac{n_{x,0} +
 
 | Rank | Col | Name | ρ |
 |---:|:---:|:---|---:|
-| 1 | X26 | thal_3 | -0.4857 |
-| 2 | X7 | cp_4 | +0.4857 |
+| 1 | X7 | cp_4 | +0.4857 |
+| 2 | X26 | thal_3 | -0.4857 |
 | 3 | X28 | thal_7 | +0.4494 |
 | 4 | X22 | ca_0 | -0.4400 |
 | 5 | X15 | thalach | -0.4252 |
-| 6 | X16 | exang_0 | -0.4084 |
-| 7 | X17 | exang_1 | +0.4084 |
+| 6 | X17 | exang_1 | +0.4084 |
+| 7 | X16 | exang_0 | -0.4084 |
 | 8 | X19 | slope_1 | -0.3737 |
 | 9 | X18 | oldpeak | +0.3725 |
 | 10 | X20 | slope_2 | +0.3553 |
@@ -310,12 +323,167 @@ $$\widehat{P}(X = x \mid D = 0) = \frac{n_{x,0} + 1}{111 + 32} = \frac{n_{x,0} +
 | 27 | X11 | fbs_1 | +0.0057 |
 | 28 | X10 | fbs_0 | -0.0057 |
 
-#### Selected Features for Different K Values
+#### Selected Features for Different K Values (`distinct = true`)
 
 | K | Selected Features |
 |---:|:---|
-| 4 | thal_3, cp_4, ca_0, thalach |
-| 6 | thal_3, cp_4, ca_0, thalach, exang_0, slope_1 |
-| 8 | thal_3, cp_4, ca_0, thalach, exang_0, slope_1, oldpeak, sex_1 |
-| 10 | thal_3, cp_4, ca_0, thalach, exang_0, slope_1, oldpeak, sex_1, age, chol |
-| 13 | thal_3, cp_4, ca_0, thalach, exang_0, slope_1, oldpeak, sex_1, age, chol, restecg_0, trestbps, fbs_1 |
+| 4 | cp_4, thal_3, ca_0, thalach |
+| 6 | cp_4, thal_3, ca_0, thalach, exang_1, slope_1 |
+| 8 | cp_4, thal_3, ca_0, thalach, exang_1, slope_1, oldpeak, sex_1 |
+| 10 | cp_4, thal_3, ca_0, thalach, exang_1, slope_1, oldpeak, sex_1, age, chol |
+| 13 | cp_4, thal_3, ca_0, thalach, exang_1, slope_1, oldpeak, sex_1, age, chol, restecg_0, trestbps, fbs_1 |
+
+
+---
+
+### Part 5.c & 5.d: Logistic Regression Results (Partition 1)
+
+#### Summary Across $K$ (`distinct = true`)
+
+| $K$ | Train Log-Likelihood $\ell(\mathbf{w}, b)$ | Test Accuracy | Correct / 97 | TN | FP | FN | TP |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| **4** | $-86.2027$ | **90.72%** | **88 / 97** | **47** | **2** | **7** | **41** |
+| 6 | $-80.9697$ | 86.60% | 84 / 97 | 47 | 2 | 11 | 37 |
+| 8 | $-76.8595$ | 89.69% | 87 / 97 | 46 | 3 | 7 | 41 |
+| 10 | $-75.4711$ | 86.60% | 84 / 97 | 44 | 5 | 8 | 40 |
+| 13 | $-71.9497$ | 88.66% | 86 / 97 | 46 | 3 | 8 | 40 |
+
+- **Best $K$ (Partition 1):** $K = 4$ with **90.72%** test accuracy ($88 / 97$).
+
+#### Fitted Parameters ($b$ and $\mathbf{w}$)
+
+| Parameter | $K = 4$ | $K = 6$ | $K = 8$ | $K = 10$ | $K = 13$ |
+|:---|---:|---:|---:|---:|---:|
+| **Intercept $b$** | $+4.1442$ | $+2.4561$ | $+1.1341$ | $-0.6361$ | $-3.2232$ |
+| `cp_4` | $+1.3133$ | $+1.2067$ | $+1.3000$ | $+1.3033$ | $+1.2738$ |
+| `thal_3` | $-1.6339$ | $-1.4211$ | $-0.9063$ | $-0.8462$ | $-0.7872$ |
+| `ca_0` | $-1.5918$ | $-1.8393$ | $-1.9500$ | $-1.8932$ | $-2.3089$ |
+| `thalach` | $-0.0215$ | $-0.0076$ | $-0.0078$ | $-0.0091$ | $-0.0088$ |
+| `exang_1` | — | $+0.6881$ | $+0.6668$ | $+0.6793$ | $+0.7861$ |
+| `slope_1` | — | $-1.2200$ | $-1.0943$ | $-1.1488$ | $-1.3307$ |
+| `oldpeak` | — | — | $+0.2585$ | $+0.2207$ | $+0.1625$ |
+| `sex_1` | — | — | $+1.1644$ | $+1.4565$ | $+1.7691$ |
+| `age` | — | — | — | $+0.0013$ | $-0.0153$ |
+| `chol` | — | — | — | $+0.0067$ | $+0.0071$ |
+| `restecg_0` | — | — | — | — | $-0.2580$ |
+| `trestbps` | — | — | — | — | $+0.0280$ |
+| `fbs_1` | — | — | — | — | $-0.9798$ |
+
+#### Confusion Matrix for Best Model ($K = 4$)
+
+| | Predicted $\widehat{D} = 0$ | Predicted $\widehat{D} = 1$ | Row Total (True) |
+|:---|---:|---:|---:|
+| **True $D = 0$** | **47** (TN) | 2 (FP) | 49 |
+| **True $D = 1$** | 7 (FN) | **41** (TP) | 48 |
+| **Column Total** | 54 | 43 | **97** |
+
+---
+
+### Part 5.e: Overall Classifier Comparison (Partition 1, Seed `77316669`)
+
+| Classifier | Features Used | Test Accuracy | Correct / 97 | TN | FP | FN | TP |
+|:---|:---|---:|---:|---:|---:|---:|---:|
+| Joint Conditional PMF (Phase 2) | 4 categorical (32 joint states) | 79.38% | 77 / 97 | 43 | 6 | 14 | 34 |
+| Naive Bayes (Phase 3) | Same 4 categorical | 78.35% | 76 / 97 | 40 | 9 | 12 | 36 |
+| Naive Bayes (Phase 4) | All 13 (5 tertile-binned + 8 cat.) | 86.60% | 84 / 97 | 46 | 3 | 10 | 38 |
+| **Logistic Regression (Phase 5, $K=4$)** | **Top 4 (`cp_4`, `thal_3`, `ca_0`, `thalach`)** | **90.72%** | **88 / 97** | **47** | **2** | **7** | **41** |
+
+
+---
+
+## Alternative Random Partition (Partition 2 — Parts 2.g, 3.d, 4.d, 5.d)
+
+### Experiment Configuration (Partition 2)
+- **Random Seed (`rng`):** `33331111`
+- **Total Patients ($N$):** `297`
+- **Training Set Size ($n$):** `200` (~67.3%)
+- **Test Set Size ($n_{\text{test}}$):** `97` (~32.7%)
+- **Class Priors (Training Set):** $\widehat{P}(D = 0) = 107 / 200 = \mathbf{0.5350}$, $\widehat{P}(D = 1) = 93 / 200 = \mathbf{0.4650}$
+
+---
+
+### Part 2.g — Joint Conditional PMF Classifier (Partition 2)
+
+- **Test Accuracy:** $72 / 97 = \mathbf{0.7423}$ (**$74.23\%$**)
+
+| | Predicted $\widehat{D} = 0$ | Predicted $\widehat{D} = 1$ | Row Total (True) |
+|:---|---:|---:|---:|
+| **True $D = 0$** | **41** (TN) | 12 (FP) | 53 |
+| **True $D = 1$** | 13 (FN) | **31** (TP) | 44 |
+| **Column Total** | 54 | 43 | **97** |
+
+---
+
+### Part 3.d — Naive Bayes Classifier, 4 Features (Partition 2)
+
+- **Test Accuracy:** $75 / 97 = \mathbf{0.7732}$ (**$77.32\%$**)
+- **Different predictions (Joint vs. NB):** $7$
+
+| | Predicted $\widehat{D} = 0$ | Predicted $\widehat{D} = 1$ | Row Total (True) |
+|:---|---:|---:|---:|
+| **True $D = 0$** | **41** (TN) | 12 (FP) | 53 |
+| **True $D = 1$** | 10 (FN) | **34** (TP) | 44 |
+| **Column Total** | 51 | 46 | **97** |
+
+---
+
+### Part 4.d — Naive Bayes Classifier, All 13 Features (Partition 2)
+
+#### Tertile Discretization Thresholds (Partition 2 Training Set)
+
+| Feature | $t_1$ | $t_2$ | Train Bin Counts |
+|:---|---:|---:|:---|
+| `age` | 51.000 | 59.000 | 74, 66, 60 |
+| `trestbps` | 120.333 | 140.000 | 67, 86, 47 |
+| `chol` | 219.167 | 256.833 | 67, 66, 67 |
+| `thalach` | 143.000 | 161.000 | 70, 64, 66 |
+| `oldpeak` | 0.000 | 1.200 | 71, 63, 66 |
+
+- **Test Accuracy:** $80 / 97 = \mathbf{0.8247}$ (**$82.47\%$**)
+
+| | Predicted $\widehat{D} = 0$ | Predicted $\widehat{D} = 1$ | Row Total (True) |
+|:---|---:|---:|---:|
+| **True $D = 0$** | **43** (TN) | 10 (FP) | 53 |
+| **True $D = 1$** | 7 (FN) | **37** (TP) | 44 |
+| **Column Total** | 50 | 47 | **97** |
+
+---
+
+### Part 5.d — Logistic Regression Across $K$ (Partition 2)
+
+#### Selected Features (`distinct = true`, Partition 2)
+
+| $K$ | Selected Features |
+|---:|:---|
+| 4 | `thal_3`, `cp_4`, `ca_0`, `slope_1` |
+| 6 | `thal_3`, `cp_4`, `ca_0`, `slope_1`, `exang_1`, `thalach` |
+| 8 | `thal_3`, `cp_4`, `ca_0`, `slope_1`, `exang_1`, `thalach`, `oldpeak`, `sex_1` |
+| 10 | `thal_3`, `cp_4`, `ca_0`, `slope_1`, `exang_1`, `thalach`, `oldpeak`, `sex_1`, `age`, `restecg_0` |
+| 13 | `thal_3`, `cp_4`, `ca_0`, `slope_1`, `exang_1`, `thalach`, `oldpeak`, `sex_1`, `age`, `restecg_0`, `trestbps`, `chol`, `fbs_0` |
+
+#### Accuracy & Confusion Matrix Entries Across $K$ (Partition 2)
+
+| $K$ | Train Log-Likelihood $\ell(\mathbf{w}, b)$ | Test Accuracy | Correct / 97 | TN | FP | FN | TP |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 4 | $-70.5034$ | 84.54% | 82 / 97 | 44 | 9 | 6 | 38 |
+| 6 | $-69.0970$ | 84.54% | 82 / 97 | 44 | 9 | 6 | 38 |
+| 8 | $-64.7630$ | 84.54% | 82 / 97 | 45 | 8 | 7 | 37 |
+| **10** | **$-64.7613$** | **85.57%** | **83 / 97** | **45** | **8** | **6** | **38** |
+| 13 | $-59.1345$ | 83.51% | 81 / 97 | 44 | 9 | 7 | 37 |
+
+- **Best $K$ (Partition 2):** $K = 10$ with **85.57%** test accuracy ($83 / 97$).
+
+---
+
+## Side-by-Side Comparison: Partition 1 vs. Partition 2
+
+| Classifier / Setting | Partition 1 (`rng(77316669)`) | Partition 2 (`rng(33331111)`) | Difference (P2 − P1) |
+|:---|---:|---:|---:|
+| Phase 2 — Joint PMF (4 features) | 79.38% (77/97) | 74.23% (72/97) | $-5.15\%$ |
+| Phase 3 — Naive Bayes (4 features) | 78.35% (76/97) | 77.32% (75/97) | $-1.03\%$ |
+| Phase 4 — Naive Bayes (13 features) | 86.60% (84/97) | 82.47% (80/97) | $-4.12\%$ |
+| Phase 5 — Logistic Regression ($K = 4$) | **90.72% (88/97)** | 84.54% (82/97) | $-6.19\%$ |
+| Phase 5 — Logistic Regression ($K = 6$) | 86.60% (84/97) | 84.54% (82/97) | $-2.06\%$ |
+| Phase 5 — Logistic Regression ($K = 8$) | 89.69% (87/97) | 84.54% (82/97) | $-5.15\%$ |
+| Phase 5 — Logistic Regression ($K = 10$) | 86.60% (84/97) | **85.57% (83/97)** | $-1.03\%$ |
+| Phase 5 — Logistic Regression ($K = 13$) | 88.66% (86/97) | 83.51% (81/97) | $-5.15\%$ |

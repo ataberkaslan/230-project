@@ -7,7 +7,7 @@
 - `data.md` — Formatted tables and outputs from `main.m` ready to use when writing the report.
 
 ## How `main.m` Works
-- **Reproducibility:** Fixed seed `rng(77316669)` with a randomized $200 / 97$ train/test split.
+- **Reproducibility:** Runs two fixed seeds — **Partition 1** (`rng(77316669)`) with full detailed tables and **Partition 2** (`rng(33331111)`) for partition-sensitivity experiments (Parts 2.g, 3.d, 4.d, 5.d), each using a randomized $200 / 97$ train/test split.
 - **Output Toggle:** Set `output_on = true` (or `false`) at the top of `main.m` to enable/mute `printf` console output.
 - **State Encoding (Part 2):** `get_state` maps the 4 categorical features (`sex`, `cp`, `fbs`, `exang`) into a unique 5-bit state index $x \in \{1, \dots, 32\}$.
 
@@ -16,5 +16,5 @@
 - [x] **Part 2.b–2.f:** Joint conditional PMF classifier, Laplace smoothing ($\alpha=1$), test accuracy ($79.38\%$) & confusion matrix (logged in `data.md`)
 - [x] **Part 3:** Naive Bayes classifier (same 4 features)
 - [x] **Part 4:** Naive Bayes classifier (all 13 features with tertile discretization)
-- [ ] **Part 5:** One-hot encoding, correlation feature selection (top $K$), and logistic regression (`glmfit` / `glmval`)
-- [ ] **Parts 2.g, 3.d, 4.d, 5.d:** Repeat experiments with a second random seed/partition
+- [x] **Part 5:** One-hot encoding, correlation feature selection (top $K$), and logistic regression (`glmfit` / `glmval`)
+- [x] **Parts 2.g, 3.d, 4.d, 5.d:** Repeat experiments with a second random seed/partition (`rng(33331111)`) & side-by-side comparison
