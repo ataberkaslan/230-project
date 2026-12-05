@@ -1,0 +1,857 @@
+﻿\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,bm}
+\usepackage{array,tabularx,longtable}
+\usepackage{xcolor}
+\usepackage{enumerate}
+
+% Page geometry (A4: 210mm x 297mm, ~2.1cm margins) without geometry.sty
+\setlength{\paperwidth}{210mm}
+\setlength{\paperheight}{297mm}
+\setlength{\textwidth}{168mm}
+\setlength{\textheight}{252mm}
+\setlength{\oddsidemargin}{-4.4mm}  % 25.4mm - 4.4mm = 21mm left margin
+\setlength{\evensidemargin}{-4.4mm}
+\setlength{\topmargin}{-13.4mm}     % 25.4mm - 13.4mm = 12mm top margin
+\setlength{\headheight}{12pt}
+\setlength{\headsep}{12pt}
+\setlength{\footskip}{24pt}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+
+% Booktabs-style rules without booktabs.sty
+\newcommand{\toprule}{\noalign{\hrule height 1.0pt\vspace{2pt}}}
+\newcommand{\midrule}{\noalign{\vspace{2pt}\hrule height 0.5pt\vspace{2pt}}}
+\newcommand{\bottomrule}{\noalign{\vspace{2pt}\hrule height 1.0pt}}
+
+% Custom item header helper matching project numbering
+\newcommand{\partitem}[1]{\par\medskip\noindent\textbf{#1}\quad}
+
+\title{}
+\date{}
+
+\begin{document}
+
+% =========================================================================
+% TITLE BLOCK
+% =========================================================================
+\begin{center}
+    {\scshape\large Middle East Technical University \\
+    Department of Electrical and Electronics Engineering \\
+    EE230: Probability and Random Variables, Fall 2026} \\[10pt]
+    {\LARGE\bfseries Mini-Project Report: Probabilistic Classification of Heart Disease} \\[10pt]
+    % TODO: Replace with your names and student IDs
+    {\normalsize Author(s): [Student Name 1 (ID)] \quad | \quad [Student Name 2 (ID)]} \\[4pt]
+    {\small December 2026}
+\end{center}
+\vspace{4pt}
+\hrule height 0.8pt
+\vspace{10pt}
+
+% =========================================================================
+% SECTION 1
+% =========================================================================
+\section{Dataset and Problem Formulation}
+
+This project constructs and compares four probabilistic binary classifiers on the Cleveland subset of the UCI Heart Disease dataset (\texttt{cleveland\_heart\_data.txt}). The dataset contains $N = 297$ patient records (rows) and $14$ columns: $13$ clinical input features and $1$ diagnostic target column (column $14$). The original target takes integer values from $0$ to $4$, where $0$ indicates absence of angiographic heart disease ($<50\%$ diameter narrowing) and $1$--$4$ denote disease presence with increasing severity. Following the problem formulation, we map the $14^{\text{th}}$ column to a binary disease indicator $D \in \{0, 1\}$:
+\begin{equation}
+    D = \begin{cases}
+        0, & \text{if the original target is } 0 \text{ (non-disease class)}, \\
+        1, & \text{if the original target is } > 0 \text{ (disease class)}.
+    \end{cases}
+\end{equation}
+Across all $N = 297$ patients, $160$ ($53.87\%$) belong to $D = 0$ and $137$ ($46.13\%$) belong to $D = 1$.
+
+To evaluate generalization performance fairly, the $297$ patients are randomly partitioned via MATLAB's \texttt{randperm(297)} into a training set of $n = 200$ patients ($67.34\%$) and a held-out test set of $n_{\text{test}} = 97$ patients ($32.66\%$). Throughout Phases~2--5, we hold \textbf{Partition~1} (random seed \texttt{rng(77316669)}) fixed so all classifiers are trained and evaluated on the exact same patients. To examine sensitivity to the random split in Parts~2.g, 3.d, 4.d, and 5.d, every experiment is repeated on \textbf{Partition~2} (random seed \texttt{rng(33331111)}). All class priors, conditional probability mass functions (PMFs), Laplace smoothing calculations, tertile discretization thresholds, feature correlation rankings, and logistic regression parameters are learned exclusively from the training set; the test set is used strictly for evaluation. Table~\ref{tab:features} summarizes all $13$ input features and their types.
+
+\begin{table}[htbp]
+\centering
+\caption{Summary of the $13$ input features in \texttt{cleveland\_heart\_data.txt} ($N=297$).}
+\label{tab:features}
+\small
+\begin{tabularx}{\textwidth}{c l l X l}
+\toprule
+\# & Feature & Type & Description and Values & Modeling Role \\
+\midrule
+1  & \texttt{age}      & Continuous  & Age in years ($29$--$77$) & Numerical / Tertile-binned \\
+2  & \texttt{sex}      & Binary      & $1 = \text{male}$, $0 = \text{female}$ & Categorical ($2$ values) \\
+3  & \texttt{cp}       & Nominal     & Chest pain: $1$ typical, $2$ atypical, $3$ non-anginal, $4$ asymptomatic & Categorical ($4$ values) \\
+4  & \texttt{trestbps} & Continuous  & Resting blood pressure in mm\,Hg ($94$--$200$) & Numerical / Tertile-binned \\
+5  & \texttt{chol}     & Continuous  & Serum cholesterol in mg/dl ($126$--$564$) & Numerical / Tertile-binned \\
+6  & \texttt{fbs}      & Binary      & Fasting blood sugar $> 120$ mg/dl ($1 = \text{true}$, $0 = \text{false}$) & Categorical ($2$ values) \\
+7  & \texttt{restecg}  & Nominal     & Resting ECG: $0$ normal, $1$ ST-T abnormality, $2$ LV hypertrophy & Categorical ($3$ values) \\
+8  & \texttt{thalach}  & Continuous  & Maximum heart rate achieved ($71$--$202$) & Numerical / Tertile-binned \\
+9  & \texttt{exang}    & Binary      & Exercise-induced angina ($1 = \text{yes}$, $0 = \text{no}$) & Categorical ($2$ values) \\
+10 & \texttt{oldpeak}  & Continuous  & ST depression induced by exercise relative to rest ($0.0$--$6.2$) & Numerical / Tertile-binned \\
+11 & \texttt{slope}    & Nominal     & Peak exercise ST slope: $1$ upsloping, $2$ flat, $3$ downsloping & Categorical ($3$ values) \\
+12 & \texttt{ca}       & Ord./Disc.  & Number of major vessels colored by fluoroscopy ($0, 1, 2, 3$) & Categorical ($4$ values) \\
+13 & \texttt{thal}     & Nominal     & Thalassemia: $3$ normal, $6$ fixed defect, $7$ reversible defect & Categorical ($3$ values) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% =========================================================================
+% SECTION 2
+% =========================================================================
+\section{A Classifier Based on a Joint Conditional PMF}
+
+In Phase~2, we restrict attention to four categorical features: \texttt{sex} $\in \{0,1\}$ ($2$ levels), \texttt{cp} $\in \{1,2,3,4\}$ ($4$ levels), \texttt{fbs} $\in \{0,1\}$ ($2$ levels), and \texttt{exang} $\in \{0,1\}$ ($2$ levels). Together they form $S = 2 \times 4 \times 2 \times 2 = 32$ mutually exclusive combinations. We map each patient's tuple $(\texttt{sex}, \texttt{cp}, \texttt{fbs}, \texttt{exang})$ bijectively onto a single discrete state $X \in \{1, 2, \dots, 32\}$ via a $5$-bit positional encoding:
+\begin{equation}
+    X = 16 \cdot \texttt{sex} + 4 \cdot (\texttt{cp} - 1) + 2 \cdot \texttt{fbs} + \texttt{exang} + 1.
+\end{equation}
+
+\partitem{2.a Training/test split.}
+Using \texttt{rng(77316669)} (Partition~1), the $297$ patients are shuffled and split into $n = 200$ training observations and $n_{\text{test}} = 97$ test observations. In Partition~1, the training set contains $n_0 = 111$ non-disease patients and $n_1 = 89$ disease patients, while the test set contains $49$ non-disease and $48$ disease patients. Keeping this exact partition fixed across all methods ensures that differences in test accuracy reflect differences in model assumptions rather than changes in sample difficulty.
+
+\partitem{2.b Class prior probabilities.}
+The class prior probabilities $P(D = 0)$ and $P(D = 1)$ represent the baseline probability of each diagnosis before observing any patient features. Using relative frequencies on the $n = 200$ training patients:
+\begin{equation}
+    \widehat{P}(D = 0) = \frac{n_0}{n} = \frac{111}{200} = 0.5550, \qquad
+    \widehat{P}(D = 1) = \frac{n_1}{n} = \frac{89}{200} = 0.4450.
+\end{equation}
+Table~\ref{tab:priors} summarizes the Partition~1 training counts and priors, which sum to $1.0000$.
+
+\begin{table}[htbp]
+\centering
+\caption{Estimated class prior probabilities on the Partition~1 training set (\texttt{rng(77316669)}, $n = 200$).}
+\label{tab:priors}
+\small
+\begin{tabular}{l c c c}
+\toprule
+Class ($D$) & Clinical Meaning & Training Count ($n_d$) & Prior Estimate $\widehat{P}(D = d) = n_d / n$ \\
+\midrule
+$D = 0$ & Absence of Heart Disease & $111$ & $0.5550$ \\
+$D = 1$ & Presence of Heart Disease & $89$  & $0.4450$ \\
+\midrule
+Total   & -- & $200$ & $1.0000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\partitem{2.c Conditional PMFs $P(X = x \mid D = d)$.}
+For each class $d \in \{0, 1\}$ and each state $x \in \{1, \dots, 32\}$, let $n_{x,d}$ denote the number of training patients with state $X = x$ and class $D = d$. The empirical conditional PMF is estimated by relative frequencies within class $d$:
+\begin{equation}
+    \widehat{P}_{\text{raw}}(X = x \mid D = d) = \frac{n_{x,d}}{n_d}, \qquad d \in \{0,1\}, \; x \in \{1,\dots,32\}.
+\end{equation}
+Because the $32$ feature combinations form a partition of the sample space (they are mutually exclusive and collectively exhaustive), every training patient in class $d$ belongs to exactly one state $x$. Consequently, $\sum_{x=1}^{32} n_{x,d} = n_d$, and therefore the conditional PMF over all $32$ states must sum to unity for each class:
+\begin{equation}
+    \sum_{x=1}^{32} \widehat{P}_{\text{raw}}(X = x \mid D = d) = \sum_{x=1}^{32} \frac{n_{x,d}}{n_d} = \frac{1}{n_d} \sum_{x=1}^{32} n_{x,d} = \frac{n_d}{n_d} = 1.
+\end{equation}
+Table~\ref{tab:joint_raw} lists all $32$ states, their counts, and the resulting unsmoothed conditional PMFs on Partition~1.
+
+\begin{table}[p]
+\centering
+\caption{Unsmoothed joint conditional PMFs $\widehat{P}_{\text{raw}}(X=x \mid D=d) = n_{x,d}/n_d$ on Partition~1 (\texttt{rng(77316669)}, $n_0=111$, $n_1=89$).}
+\label{tab:joint_raw}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{c c c c c | r c | r c}
+\toprule
+State ($x$) & \texttt{sex} & \texttt{cp} & \texttt{fbs} & \texttt{exang} & $n_{x,0}$ & $\widehat{P}_{\text{raw}}(X=x \mid D=0)$ & $n_{x,1}$ & $\widehat{P}_{\text{raw}}(X=x \mid D=1)$ \\
+\midrule
+1  & 0 & 1 & 0 & 0 & 2  & 0.0180 & 0  & 0.0000 \\
+2  & 0 & 1 & 0 & 1 & 0  & 0.0000 & 0  & 0.0000 \\
+3  & 0 & 1 & 1 & 0 & 1  & 0.0090 & 0  & 0.0000 \\
+4  & 0 & 1 & 1 & 1 & 0  & 0.0000 & 0  & 0.0000 \\
+5  & 0 & 2 & 0 & 0 & 9  & 0.0811 & 1  & 0.0112 \\
+6  & 0 & 2 & 0 & 1 & 1  & 0.0090 & 0  & 0.0000 \\
+7  & 0 & 2 & 1 & 0 & 0  & 0.0000 & 1  & 0.0112 \\
+8  & 0 & 2 & 1 & 1 & 1  & 0.0090 & 0  & 0.0000 \\
+9  & 0 & 3 & 0 & 0 & 19 & 0.1712 & 1  & 0.0112 \\
+10 & 0 & 3 & 0 & 1 & 2  & 0.0180 & 0  & 0.0000 \\
+11 & 0 & 3 & 1 & 0 & 1  & 0.0090 & 0  & 0.0000 \\
+12 & 0 & 3 & 1 & 1 & 0  & 0.0000 & 0  & 0.0000 \\
+13 & 0 & 4 & 0 & 0 & 7  & 0.0631 & 4  & 0.0449 \\
+14 & 0 & 4 & 0 & 1 & 4  & 0.0360 & 5  & 0.0562 \\
+15 & 0 & 4 & 1 & 0 & 0  & 0.0000 & 0  & 0.0000 \\
+16 & 0 & 4 & 1 & 1 & 0  & 0.0000 & 3  & 0.0337 \\
+17 & 1 & 1 & 0 & 0 & 5  & 0.0450 & 4  & 0.0449 \\
+18 & 1 & 1 & 0 & 1 & 2  & 0.0180 & 1  & 0.0112 \\
+19 & 1 & 1 & 1 & 0 & 3  & 0.0270 & 1  & 0.0112 \\
+20 & 1 & 1 & 1 & 1 & 0  & 0.0000 & 0  & 0.0000 \\
+21 & 1 & 2 & 0 & 0 & 12 & 0.1081 & 5  & 0.0562 \\
+22 & 1 & 2 & 0 & 1 & 0  & 0.0000 & 1  & 0.0112 \\
+23 & 1 & 2 & 1 & 0 & 2  & 0.0180 & 0  & 0.0000 \\
+24 & 1 & 2 & 1 & 1 & 0  & 0.0000 & 0  & 0.0000 \\
+25 & 1 & 3 & 0 & 0 & 14 & 0.1261 & 6  & 0.0674 \\
+26 & 1 & 3 & 0 & 1 & 2  & 0.0180 & 1  & 0.0112 \\
+27 & 1 & 3 & 1 & 0 & 7  & 0.0631 & 1  & 0.0112 \\
+28 & 1 & 3 & 1 & 1 & 1  & 0.0090 & 1  & 0.0112 \\
+29 & 1 & 4 & 0 & 0 & 9  & 0.0811 & 12 & 0.1348 \\
+30 & 1 & 4 & 0 & 1 & 6  & 0.0541 & 34 & 0.3820 \\
+31 & 1 & 4 & 1 & 0 & 1  & 0.0090 & 3  & 0.0337 \\
+32 & 1 & 4 & 1 & 1 & 0  & 0.0000 & 4  & 0.0449 \\
+\midrule
+Total & -- & -- & -- & -- & \textbf{111} & \textbf{1.0000} & \textbf{89} & \textbf{1.0000} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\partitem{2.d Laplace smoothing ($\alpha = 1$).}
+With only $200$ training patients distributed across $S = 32$ states, many combinations never appear in training: in Partition~1, $10/32$ states have $n_{x,0} = 0$, $13/32$ states have $n_{x,1} = 0$, and $6/32$ states have zero observations in both classes (Table~\ref{tab:joint_raw}). In the test set, $5$ patients fall in states with $n_{x,0} = 0$, $6$ fall in states with $n_{x,1} = 0$, and $1$ test patient falls in a state unseen in both classes. Without smoothing, an unseen state yields $\widehat{P}_{\text{raw}}(X = x \mid D = d) = 0$, causing $\widehat{P}(D=d)\widehat{P}(X=x \mid D=d) = 0$ (producing a $0/0$ tie in Bayes' rule if unseen in both classes, and $\log 0 = -\infty$ in log-likelihood calculations). Adding a pseudocount $\alpha = 1$ to every state guarantees strictly positive probabilities:
+\begin{equation}
+    \widehat{P}(X = x \mid D = d) = \frac{n_{x,d} + \alpha}{n_d + \alpha S}, \qquad \alpha = 1,\; S = 32,
+\end{equation}
+yielding denominators $n_0 + \alpha S = 111 + 32 = 143$ for $D = 0$ and $n_1 + \alpha S = 89 + 32 = 121$ for $D = 1$.
+
+To verify normalization, observe that every entry is strictly positive ($\ge 1/(n_d + 32) > 0$) and summing over all $S = 32$ states gives:
+\begin{equation}
+    \sum_{x=1}^{S} \widehat{P}(X = x \mid D = d)
+    = \sum_{x=1}^{S} \frac{n_{x,d} + \alpha}{n_d + \alpha S}
+    = \frac{1}{n_d + \alpha S} \left( \sum_{x=1}^{S} n_{x,d} + \sum_{x=1}^{S} \alpha \right)
+    = \frac{n_d + \alpha S}{n_d + \alpha S} = 1.
+\end{equation}
+Table~\ref{tab:joint_smooth} displays all $32$ Laplace-smoothed conditional PMFs, confirming that each column sums to $1.0000$.
+
+\begin{table}[p]
+\centering
+\caption{Laplace-smoothed joint conditional PMFs $\widehat{P}(X=x \mid D=d) = (n_{x,d}+1)/(n_d+32)$ on Partition~1 ($\alpha=1$, $S=32$).}
+\label{tab:joint_smooth}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{c c c c c | r c | r c}
+\toprule
+State ($x$) & \texttt{sex} & \texttt{cp} & \texttt{fbs} & \texttt{exang} & $n_{x,0}$ & $\widehat{P}(X=x \mid D=0)$ & $n_{x,1}$ & $\widehat{P}(X=x \mid D=1)$ \\
+\midrule
+1  & 0 & 1 & 0 & 0 & 2  & 0.0210 & 0  & 0.0083 \\
+2  & 0 & 1 & 0 & 1 & 0  & 0.0070 & 0  & 0.0083 \\
+3  & 0 & 1 & 1 & 0 & 1  & 0.0140 & 0  & 0.0083 \\
+4  & 0 & 1 & 1 & 1 & 0  & 0.0070 & 0  & 0.0083 \\
+5  & 0 & 2 & 0 & 0 & 9  & 0.0699 & 1  & 0.0165 \\
+6  & 0 & 2 & 0 & 1 & 1  & 0.0140 & 0  & 0.0083 \\
+7  & 0 & 2 & 1 & 0 & 0  & 0.0070 & 1  & 0.0165 \\
+8  & 0 & 2 & 1 & 1 & 1  & 0.0140 & 0  & 0.0083 \\
+9  & 0 & 3 & 0 & 0 & 19 & 0.1399 & 1  & 0.0165 \\
+10 & 0 & 3 & 0 & 1 & 2  & 0.0210 & 0  & 0.0083 \\
+11 & 0 & 3 & 1 & 0 & 1  & 0.0140 & 0  & 0.0083 \\
+12 & 0 & 3 & 1 & 1 & 0  & 0.0070 & 0  & 0.0083 \\
+13 & 0 & 4 & 0 & 0 & 7  & 0.0559 & 4  & 0.0413 \\
+14 & 0 & 4 & 0 & 1 & 4  & 0.0350 & 5  & 0.0496 \\
+15 & 0 & 4 & 1 & 0 & 0  & 0.0070 & 0  & 0.0083 \\
+16 & 0 & 4 & 1 & 1 & 0  & 0.0070 & 3  & 0.0331 \\
+17 & 1 & 1 & 0 & 0 & 5  & 0.0420 & 4  & 0.0413 \\
+18 & 1 & 1 & 0 & 1 & 2  & 0.0210 & 1  & 0.0165 \\
+19 & 1 & 1 & 1 & 0 & 3  & 0.0280 & 1  & 0.0165 \\
+20 & 1 & 1 & 1 & 1 & 0  & 0.0070 & 0  & 0.0083 \\
+21 & 1 & 2 & 0 & 0 & 12 & 0.0909 & 5  & 0.0496 \\
+22 & 1 & 2 & 0 & 1 & 0  & 0.0070 & 1  & 0.0165 \\
+23 & 1 & 2 & 1 & 0 & 2  & 0.0210 & 0  & 0.0083 \\
+24 & 1 & 2 & 1 & 1 & 0  & 0.0070 & 0  & 0.0083 \\
+25 & 1 & 3 & 0 & 0 & 14 & 0.1049 & 6  & 0.0579 \\
+26 & 1 & 3 & 0 & 1 & 2  & 0.0210 & 1  & 0.0165 \\
+27 & 1 & 3 & 1 & 0 & 7  & 0.0559 & 1  & 0.0165 \\
+28 & 1 & 3 & 1 & 1 & 1  & 0.0140 & 1  & 0.0165 \\
+29 & 1 & 4 & 0 & 0 & 9  & 0.0699 & 12 & 0.1074 \\
+30 & 1 & 4 & 0 & 1 & 6  & 0.0490 & 34 & 0.2893 \\
+31 & 1 & 4 & 1 & 0 & 1  & 0.0140 & 3  & 0.0331 \\
+32 & 1 & 4 & 1 & 1 & 0  & 0.0070 & 4  & 0.0413 \\
+\midrule
+Total & -- & -- & -- & -- & \textbf{111} & \textbf{1.0000} & \textbf{89} & \textbf{1.0000} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\partitem{2.e Derivation of the Bayes classifier.}
+For a new test patient presenting feature state $X = x$, the Maximum A Posteriori (MAP) decision rule selects the class $d \in \{0,1\}$ maximizing the posterior probability $P(D = d \mid X = x)$. By Bayes' rule:
+\begin{equation}
+    P(D = d \mid X = x) = \frac{P(D = d)\,P(X = x \mid D = d)}{P(X = x)},
+\end{equation}
+where the evidence denominator $P(X = x) = P(D=0)P(X=x \mid D=0) + P(D=1)P(X=x \mid D=1)$ is strictly positive under Laplace smoothing and \emph{does not depend on the class label $d$}. Because dividing both $d = 0$ and $d = 1$ numerators by the same positive constant $P(X = x)$ preserves their ordering, the denominator can be omitted when comparing the two classes:
+\begin{equation}
+    \widehat{d} = \arg\max_{d \in \{0,1\}} \frac{\widehat{P}(D = d)\,\widehat{P}(X = x \mid D = d)}{\widehat{P}(X = x)}
+    = \arg\max_{d \in \{0,1\}} \widehat{P}(D = d)\,\widehat{P}(X = x \mid D = d).
+\end{equation}
+Equivalently, we predict $\widehat{d} = 1$ if $\widehat{P}(D=1)\widehat{P}(X=x\mid D=1) \ge \widehat{P}(D=0)\widehat{P}(X=x\mid D=0)$, and $\widehat{d} = 0$ otherwise.
+
+\partitem{2.f Test-set evaluation (Partition~1).}
+Applying the joint-PMF Bayes rule to the $n_{\text{test}} = 97$ test patients in Partition~1 yields $77$ correct predictions:
+\begin{equation}
+    \text{Accuracy} = \frac{77}{97} = 0.7938 \quad (79.38\%).
+\end{equation}
+Table~\ref{tab:cm_p1_joint} reports the $2 \times 2$ confusion matrix. The classifier achieves high specificity ($43/49 = 87.76\%$, only $6$ false positives) and moderate sensitivity ($34/48 = 70.83\%$, with $14$ false negatives). Missed disease cases occur mainly because four categorical features alone cannot capture subtle continuous indicators such as heart rate or ST depression.
+
+\partitem{2.g Alternative random partition (Partition~2).}
+Repeating Phase~2 on Partition~2 (seed \texttt{33331111}, $n_0 = 107$, $n_1 = 93$, $\widehat{P}(D=0) = 0.5350$, $\widehat{P}(D=1) = 0.4650$; test set: $53$ non-disease, $44$ disease) lowers the test accuracy to $72/97 = 0.7423$ ($74.23\%$), a $-5.15$ percentage-point decrease relative to Partition~1 (Table~\ref{tab:cm_p2_joint}). False positives double from $6$ to $12$ while true positives drop to $31/44$. This noticeable fluctuation illustrates the high variance of estimating $32$ joint probabilities from only $200$ training patients: many states contain $0$--$2$ observations, so shifting a handful of patients across the train/test boundary changes the decision outcome for entire states.
+
+\begin{table}[htbp]
+\centering
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Confusion matrix for Phase~2 Joint PMF classifier on Partition~1 (\texttt{rng(77316669)}, Acc.\ $= 79.38\%$).}
+\label{tab:cm_p1_joint}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l | c c | c}
+\toprule
+ & Pred.\ $\widehat{D}=0$ & Pred.\ $\widehat{D}=1$ & Total \\
+\midrule
+True $D=0$ & $\mathbf{43}$ (TN) & $6$ (FP) & $49$ \\
+True $D=1$ & $14$ (FN) & $\mathbf{34}$ (TP) & $48$ \\
+\midrule
+Total      & $57$ & $40$ & $\mathbf{97}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Confusion matrix for Phase~2 Joint PMF classifier on Partition~2 (\texttt{rng(33331111)}, Acc.\ $= 74.23\%$).}
+\label{tab:cm_p2_joint}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l | c c | c}
+\toprule
+ & Pred.\ $\widehat{D}=0$ & Pred.\ $\widehat{D}=1$ & Total \\
+\midrule
+True $D=0$ & $\mathbf{41}$ (TN) & $12$ (FP) & $53$ \\
+True $D=1$ & $13$ (FN) & $\mathbf{31}$ (TP) & $44$ \\
+\midrule
+Total      & $54$ & $43$ & $\mathbf{97}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+% =========================================================================
+% SECTION 3
+% =========================================================================
+\section{A Naive Bayes Classifier Using the Same Four Features}
+
+In Phase~3, instead of estimating the $32$-state joint distribution of $X_1 = \texttt{sex}$, $X_2 = \texttt{cp}$, $X_3 = \texttt{fbs}$, and $X_4 = \texttt{exang}$, we assume conditional independence of the four features given the class label $D = d$:
+\begin{equation}
+    P(X_1 = x_1, X_2 = x_2, X_3 = x_3, X_4 = x_4 \mid D = d) \approx \prod_{j=1}^{4} P(X_j = x_j \mid D = d).
+\end{equation}
+
+\partitem{3.a Marginal conditional PMFs with Laplace smoothing.}
+For each feature $j \in \{1, 2, 3, 4\}$ with $S_j$ possible categories ($S_1 = 2$, $S_2 = 4$, $S_3 = 2$, $S_4 = 2$), let $n_{j,v,d}$ be the number of training patients in class $d$ having $X_j = v$. Applying Laplace smoothing with $\alpha = 1$:
+\begin{equation}
+    \widehat{P}(X_j = v \mid D = d) = \frac{n_{j,v,d} + \alpha}{n_d + \alpha S_j}, \qquad \alpha = 1.
+\end{equation}
+Table~\ref{tab:nb4_pmfs} reports the resulting smoothed conditional PMFs on Partition~1, verifying that each feature's PMF sums to $1.0000$ for both $D = 0$ and $D = 1$. Clinically, $D = 1$ shows much higher rates of male sex ($0.8242$ vs.\ $0.5752$), asymptomatic chest pain $\texttt{cp} = 4$ ($0.7097$ vs.\ $0.2435$), and exercise-induced angina $\texttt{exang} = 1$ ($0.5604$ vs.\ $0.1770$), whereas $\texttt{fbs}$ is nearly uninformative ($0.1648$ vs.\ $0.1593$).
+
+\begin{table}[htbp]
+\centering
+\caption{Laplace-smoothed marginal conditional PMFs ($\alpha = 1$) for the $4$ features on Partition~1 (\texttt{rng(77316669)}).}
+\label{tab:nb4_pmfs}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{l c c c | l c c c}
+\toprule
+Feature & Value $v$ & $\widehat{P}(v \mid D=0)$ & $\widehat{P}(v \mid D=1)$ & Feature & Value $v$ & $\widehat{P}(v \mid D=0)$ & $\widehat{P}(v \mid D=1)$ \\
+\midrule
+\texttt{sex} ($S_1=2$) & $0$ & $0.4248$ & $0.1758$ & \texttt{fbs} ($S_3=2$)   & $0$ & $0.8407$ & $0.8352$ \\
+\texttt{sex}           & $1$ & $0.5752$ & $0.8242$ & \texttt{fbs}             & $1$ & $0.1593$ & $0.1648$ \\
+\textbf{Total}         & --  & $\mathbf{1.0000}$ & $\mathbf{1.0000}$ & \textbf{Total} & -- & $\mathbf{1.0000}$ & $\mathbf{1.0000}$ \\
+\midrule
+\texttt{cp} ($S_2=4$)  & $1$ & $0.1217$ & $0.0753$ & \texttt{exang} ($S_4=2$) & $0$ & $0.8230$ & $0.4396$ \\
+\texttt{cp}            & $2$ & $0.2261$ & $0.0968$ & \texttt{exang}           & $1$ & $0.1770$ & $0.5604$ \\
+\texttt{cp}            & $3$ & $0.4087$ & $0.1183$ & \textbf{Total}           & --  & $\mathbf{1.0000}$ & $\mathbf{1.0000}$ \\
+\texttt{cp}            & $4$ & $0.2435$ & $0.7097$ & & & & \\
+\textbf{Total}         & --  & $\mathbf{1.0000}$ & $\mathbf{1.0000}$ & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\partitem{3.b Derivation of the Naive Bayes decision rule.}
+Starting from Bayes' rule for the four observed features $(x_1, x_2, x_3, x_4)$ and omitting the class-independent denominator $P(X_1=x_1,\dots,X_4=x_4) > 0$:
+\begin{align}
+    \widehat{d}
+    &= \arg\max_{d \in \{0,1\}} P(D = d \mid X_1 = x_1, \dots, X_4 = x_4) \nonumber \\
+    &= \arg\max_{d \in \{0,1\}} P(D = d)\, P(X_1 = x_1, \dots, X_4 = x_4 \mid D = d).
+\end{align}
+Substituting the conditional independence factorization and replacing true probabilities with the Laplace-smoothed estimates yields:
+\begin{equation}
+    \widehat{d} = \arg\max_{d \in \{0,1\}} \widehat{P}(D = d) \prod_{j=1}^{4} \widehat{P}(X_j = x_j \mid D = d).
+\end{equation}
+In MATLAB (\texttt{main.m}), we equivalently maximize the log-posterior score
+\begin{equation}
+    \log \widehat{P}(D=d) + \sum_{j=1}^4 \log \widehat{P}(X_j = x_j \mid D=d)
+\end{equation}
+to prevent floating-point underflow; since $\log(\cdot)$ is strictly increasing, the predicted class is identical.
+
+\partitem{3.c Test-set evaluation and comparison with Phase~2 (Partition~1).}
+On Partition~1, the $4$-feature Naive Bayes classifier achieves an accuracy of $76/97 = 0.7835$ ($78.35\%$), differing from the Joint PMF classifier on $5$ of the $97$ test patients (Table~\ref{tab:cm_p1_nb4}). Relative to Joint PMF ($79.38\%$), Naive Bayes trades $3$ fewer true negatives ($40$ vs.\ $43$) for $2$ more true positives ($36$ vs.\ $34$), resulting in $1$ net fewer correct prediction.
+
+The two models make fundamentally different structural assumptions. The Joint PMF classifier makes \emph{no independence assumption} and can capture arbitrary interactions among the four categorical inputs (\texttt{sex}, \texttt{cp}, \texttt{fbs}, \texttt{exang}), but requires $31$ free parameters per class ($32$ cells summing to $1$) estimated from only $\sim 100$ patients per class---leading to high estimation variance. Naive Bayes imposes conditional independence given $D$, reducing the number of free parameters per class to $(2-1)+(4-1)+(2-1)+(2-1) = 6$. Each marginal probability is estimated from much larger sample counts (lower variance), at the cost of bias whenever features are conditionally correlated given disease status.
+
+\partitem{3.d Alternative random partition (Partition~2).}
+On Partition~2 (\texttt{rng(33331111)}), Naive Bayes attains $75/97 = 0.7732$ ($77.32\%$, differing from Joint PMF on $7$ test patients), shown in Table~\ref{tab:cm_p2_nb4}. Remarkably, while Joint PMF drops by $5.15$ percentage points across partitions ($79.38\% \to 74.23\%$), Naive Bayes drops by only $1.03$ percentage points ($78.35\% \to 77.32\%$) and outperforms Joint PMF by $+3.09\%$ on Partition~2. This directly confirms the bias--variance advantage of conditional independence on small datasets: fewer parameters produce substantially more stable probability estimates across random splits.
+
+\begin{table}[htbp]
+\centering
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Confusion matrix for Phase~3 Naive Bayes ($4$ features) on Partition~1 (\texttt{rng(77316669)}, Acc.\ $= 78.35\%$).}
+\label{tab:cm_p1_nb4}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l | c c | c}
+\toprule
+ & Pred.\ $\widehat{D}=0$ & Pred.\ $\widehat{D}=1$ & Total \\
+\midrule
+True $D=0$ & $\mathbf{40}$ (TN) & $9$ (FP) & $49$ \\
+True $D=1$ & $12$ (FN) & $\mathbf{36}$ (TP) & $48$ \\
+\midrule
+Total      & $52$ & $45$ & $\mathbf{97}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Confusion matrix for Phase~3 Naive Bayes ($4$ features) on Partition~2 (\texttt{rng(33331111)}, Acc.\ $= 77.32\%$).}
+\label{tab:cm_p2_nb4}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l | c c | c}
+\toprule
+ & Pred.\ $\widehat{D}=0$ & Pred.\ $\widehat{D}=1$ & Total \\
+\midrule
+True $D=0$ & $\mathbf{41}$ (TN) & $12$ (FP) & $53$ \\
+True $D=1$ & $10$ (FN) & $\mathbf{34}$ (TP) & $44$ \\
+\midrule
+Total      & $51$ & $46$ & $\mathbf{97}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+% =========================================================================
+% SECTION 4
+% =========================================================================
+\section{Naive Bayes Classifier Using All 13 Input Features}
+
+To utilize all available clinical measurements, we extend the Naive Bayes classifier from $4$ to all $13$ input features:
+\begin{align}
+    \widehat{d}
+    &= \arg\max_{d \in \{0,1\}} \widehat{P}(D = d) \prod_{j=1}^{13} \widehat{P}(X_j = x_j \mid D = d) \nonumber \\
+    &= \arg\max_{d \in \{0,1\}} \left[ \log \widehat{P}(D = d) + \sum_{j=1}^{13} \log \widehat{P}(X_j = x_j \mid D = d) \right].
+\end{align}
+
+\partitem{4.a Feature types and tertile discretization.}
+Based on Table~\ref{tab:features}, the $13$ features divide into:
+\begin{itemize}
+    \item \textbf{Five continuous numerical features:} \texttt{age} (col.~$1$), \texttt{trestbps} (col.~$4$), \texttt{chol} (col.~$5$), \texttt{thalach} (col.~$8$), and \texttt{oldpeak} (col.~$10$).
+    \item \textbf{Eight categorical/discrete features:} \texttt{sex} (col.~$2$), \texttt{cp} (col.~$3$), \texttt{fbs} (col.~$6$), \texttt{restecg} (col.~$7$), \texttt{exang} (col.~$9$), \texttt{slope} (col.~$11$), \texttt{ca} (col.~$12$), and \texttt{thal} (col.~$13$). Note that \texttt{ca} takes only the four discrete integer values $\{0,1,2,3\}$; because over $58\%$ of patients have $\texttt{ca} = 0$, tertile quantiles collapse at $t_1 = 0$, so retaining $\{0,1,2,3\}$ as four categories preserves all information cleanly.
+\end{itemize}
+For each continuous feature $j$, we compute the $1/3$ and $2/3$ sample quantiles $(t_1, t_2)$ using \texttt{quantile} \emph{on the training set only}, and discretize every value $v$ into three ordered categories $1, 2, 3$:
+\begin{equation}
+    \text{Bin}(v) = \begin{cases}
+        1, & v \le t_1, \\
+        2, & t_1 < v \le t_2, \\
+        3, & v > t_2.
+    \end{cases}
+\end{equation}
+Crucially, the exact same training boundaries $(t_1, t_2)$ are applied to the test set to prevent any test-set data leakage. Table~\ref{tab:tertiles_p1} reports the Partition~1 thresholds and resulting training bin counts. Bins are approximately equal ($\approx 67$ samples each), except for \texttt{trestbps} where $24$ training patients share the exact value $140.000 = t_2$, assigning them to Bin~2 ($82$ samples) and leaving $51$ in Bin~3.
+
+\begin{table}[htbp]
+\centering
+\caption{Partition~1 tertile thresholds $(t_1, t_2)$ computed from training data ($n = 200$, \texttt{rng(77316669)}) and resulting bin counts.}
+\label{tab:tertiles_p1}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{l c c l c}
+\toprule
+Feature & $t_1$ & $t_2$ & Category Intervals (Bin 1, Bin 2, Bin 3) & Train Counts \\
+\midrule
+\texttt{age}      & $51.000$  & $59.000$  & $(-\infty, 51]$, $(51, 59]$, $(59, \infty)$       & $69, \; 69, \; 62$ \\
+\texttt{trestbps} & $124.167$ & $140.000$ & $(-\infty, 124.167]$, $(124.167, 140]$, $(140, \infty)$ & $67, \; 82, \; 51$ \\
+\texttt{chol}     & $226.167$ & $268.833$ & $(-\infty, 226.167]$, $(226.167, 268.833]$, $(268.833, \infty)$ & $67, \; 66, \; 67$ \\
+\texttt{thalach}  & $143.000$ & $162.000$ & $(-\infty, 143]$, $(143, 162]$, $(162, \infty)$   & $68, \; 72, \; 60$ \\
+\texttt{oldpeak}  & $0.117$   & $1.400$   & $(-\infty, 0.117]$, $(0.117, 1.4]$, $(1.4, \infty)$ & $67, \; 71, \; 62$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\partitem{4.b Conditional PMFs for all 13 features.}
+For every feature $j \in \{1,\dots,13\}$ with $S_j \in \{2,3,4\}$ categories, we estimate $\widehat{P}(X_j = v \mid D = d) = (n_{j,v,d} + 1)/(n_d + S_j)$ using Laplace smoothing ($\alpha = 1$). Table~\ref{tab:nb13_pmfs} gives all $13$ conditional PMFs on Partition~1. Strong class separation appears in the newly added features: $\texttt{thal} = 7$ ($0.6196$ for $D=1$ vs.\ $0.1930$ for $D=0$), $\texttt{ca} = 0$ ($0.3441$ vs.\ $0.7652$), $\texttt{slope} = 2$ ($0.6522$ vs.\ $0.3070$), $\texttt{thalach}$ Bin~1 ($0.5217$ vs.\ $0.1930$), and $\texttt{oldpeak}$ Bin~3 ($0.4565$ vs.\ $0.1930$).
+
+\begin{table}[htbp]
+\centering
+\caption{Laplace-smoothed conditional PMFs ($\alpha = 1$) for all $13$ features on Partition~1 (\texttt{rng(77316669)}). Every feature's PMF sums to $1.0000$ for both $D=0$ and $D=1$.}
+\label{tab:nb13_pmfs}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{l c c c | l c c c}
+\toprule
+Feature & Value $v$ & $\widehat{P}(v \mid D=0)$ & $\widehat{P}(v \mid D=1)$ & Feature & Value $v$ & $\widehat{P}(v \mid D=0)$ & $\widehat{P}(v \mid D=1)$ \\
+\midrule
+\texttt{age} (bin) & $1$ & $0.4386$ & $0.2283$ & \texttt{thalach} (bin) & $1$ & $0.1930$ & $0.5217$ \\
+\texttt{age} (bin) & $2$ & $0.2982$ & $0.4022$ & \texttt{thalach} (bin) & $2$ & $0.3947$ & $0.3152$ \\
+\texttt{age} (bin) & $3$ & $0.2632$ & $0.3696$ & \texttt{thalach} (bin) & $3$ & $0.4123$ & $0.1630$ \\
+\midrule
+\texttt{sex}       & $0$ & $0.4248$ & $0.1758$ & \texttt{exang}         & $0$ & $0.8230$ & $0.4396$ \\
+\texttt{sex}       & $1$ & $0.5752$ & $0.8242$ & \texttt{exang}         & $1$ & $0.1770$ & $0.5604$ \\
+\midrule
+\texttt{cp}        & $1$ & $0.1217$ & $0.0753$ & \texttt{oldpeak} (bin) & $1$ & $0.4298$ & $0.2174$ \\
+\texttt{cp}        & $2$ & $0.2261$ & $0.0968$ & \texttt{oldpeak} (bin) & $2$ & $0.3772$ & $0.3261$ \\
+\texttt{cp}        & $3$ & $0.4087$ & $0.1183$ & \texttt{oldpeak} (bin) & $3$ & $0.1930$ & $0.4565$ \\
+\texttt{cp}        & $4$ & $0.2435$ & $0.7097$ & & & & \\
+\midrule
+\texttt{trestbps} (bin) & $1$ & $0.3772$ & $0.2826$ & \texttt{slope}    & $1$ & $0.6140$ & $0.2500$ \\
+\texttt{trestbps} (bin) & $2$ & $0.3947$ & $0.4239$ & \texttt{slope}    & $2$ & $0.3070$ & $0.6522$ \\
+\texttt{trestbps} (bin) & $3$ & $0.2281$ & $0.2935$ & \texttt{slope}    & $3$ & $0.0789$ & $0.0978$ \\
+\midrule
+\texttt{chol} (bin) & $1$ & $0.4035$ & $0.2500$ & \texttt{ca}          & $0$ & $0.7652$ & $0.3441$ \\
+\texttt{chol} (bin) & $2$ & $0.3421$ & $0.3152$ & \texttt{ca}          & $1$ & $0.1478$ & $0.3011$ \\
+\texttt{chol} (bin) & $3$ & $0.2544$ & $0.4348$ & \texttt{ca}          & $2$ & $0.0696$ & $0.2258$ \\
+                    &     &          &          & \texttt{ca}          & $3$ & $0.0174$ & $0.1290$ \\
+\midrule
+\texttt{fbs}       & $0$ & $0.8407$ & $0.8352$ & \texttt{thal}          & $3$ & $0.7456$ & $0.2717$ \\
+\texttt{fbs}       & $1$ & $0.1593$ & $0.1648$ & \texttt{thal}          & $6$ & $0.0614$ & $0.1087$ \\
+                   &     &          &          & \texttt{thal}          & $7$ & $0.1930$ & $0.6196$ \\
+\midrule
+\texttt{restecg}   & $0$ & $0.5702$ & $0.4239$ & & & & \\
+\texttt{restecg}   & $1$ & $0.0175$ & $0.0217$ & & & & \\
+\texttt{restecg}   & $2$ & $0.4123$ & $0.5543$ & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\partitem{4.c Test-set evaluation and comparison (Partition~1).}
+Evaluating the $13$-feature Naive Bayes classifier on Partition~1 boosts test accuracy to $84/97 = 0.8660$ ($86.60\%$), an improvement of $+7.22$ percentage points over Joint PMF ($79.38\%$) and $+8.25$ percentage points over $4$-feature Naive Bayes ($78.35\%$). As shown in Table~\ref{tab:cm_p1_nb13}, false positives drop sharply to just $3$ ($93.88\%$ specificity) and false negatives decrease to $10$ ($79.17\%$ sensitivity). Adding high-signal diagnostic measurements (\texttt{thal}, \texttt{ca}, \texttt{slope}, \texttt{thalach}, \texttt{oldpeak}) far outweighs any inaccuracy introduced by the Naive Bayes independence assumption or $3$-bin discretization.
+
+\partitem{4.d Alternative random partition (Partition~2).}
+Table~\ref{tab:tertiles_p2} gives the tertile boundaries learned on Partition~2 (\texttt{rng(33331111)}). Thresholds shift modestly relative to Partition~1 (e.g., \texttt{chol} $(226.167, 268.833) \to (219.167, 256.833)$, \texttt{oldpeak} $(0.117, 1.400) \to (0.000, 1.200)$), and marginal conditional PMFs also shift slightly (e.g., $\widehat{P}(\texttt{ca}=0\mid D=0): 0.7652 \to 0.8198$; $\widehat{P}(\texttt{thal}=3\mid D=0): 0.7456 \to 0.8000$; while $\widehat{P}(\texttt{cp}=4\mid D=1)$ stays nearly invariant at $0.7097 \to 0.7113$). Test accuracy on Partition~2 is $80/97 = 0.8247$ ($82.47\%$, Table~\ref{tab:cm_p2_nb13}), which is $-4.12$ percentage points below Partition~1 yet still decisively outperforms both $4$-feature models on Partition~2 ($74.23\%$ and $77.32\%$).
+
+\begin{table}[htbp]
+\centering
+\caption{Partition~2 tertile thresholds $(t_1, t_2)$ computed from training data ($n = 200$, \texttt{rng(33331111)}) and bin counts.}
+\label{tab:tertiles_p2}
+\small
+\begin{tabular}{l c c c}
+\toprule
+Feature & $t_1$ ($1/3$-quantile) & $t_2$ ($2/3$-quantile) & Train Counts (Bin 1, 2, 3) \\
+\midrule
+\texttt{age}      & $51.000$  & $59.000$  & $74, \; 66, \; 60$ \\
+\texttt{trestbps} & $120.333$ & $140.000$ & $67, \; 86, \; 47$ \\
+\texttt{chol}     & $219.167$ & $256.833$ & $67, \; 66, \; 67$ \\
+\texttt{thalach}  & $143.000$ & $161.000$ & $70, \; 64, \; 66$ \\
+\texttt{oldpeak}  & $0.000$   & $1.200$   & $71, \; 63, \; 66$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Confusion matrix for Phase~4 Naive Bayes ($13$ features) on Partition~1 (\texttt{rng(77316669)}, Acc.\ $= 86.60\%$).}
+\label{tab:cm_p1_nb13}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l | c c | c}
+\toprule
+ & Pred.\ $\widehat{D}=0$ & Pred.\ $\widehat{D}=1$ & Total \\
+\midrule
+True $D=0$ & $\mathbf{46}$ (TN) & $3$ (FP) & $49$ \\
+True $D=1$ & $10$ (FN) & $\mathbf{38}$ (TP) & $48$ \\
+\midrule
+Total      & $56$ & $41$ & $\mathbf{97}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Confusion matrix for Phase~4 Naive Bayes ($13$ features) on Partition~2 (\texttt{rng(33331111)}, Acc.\ $= 82.47\%$).}
+\label{tab:cm_p2_nb13}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l | c c | c}
+\toprule
+ & Pred.\ $\widehat{D}=0$ & Pred.\ $\widehat{D}=1$ & Total \\
+\midrule
+True $D=0$ & $\mathbf{43}$ (TN) & $10$ (FP) & $53$ \\
+True $D=1$ & $7$ (FN) & $\mathbf{37}$ (TP) & $44$ \\
+\midrule
+Total      & $50$ & $47$ & $\mathbf{97}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+% =========================================================================
+% SECTION 5
+% =========================================================================
+\section{Feature Selection and Logistic Regression}
+
+\partitem{5.a One-hot expansion of categorical features.}
+Nominal integer codes such as $\texttt{cp} \in \{1,2,3,4\}$ or $\texttt{thal} \in \{3,6,7\}$ are arbitrary labels rather than numerical magnitudes ($\texttt{cp} = 4$ is not ``twice'' $\texttt{cp} = 2$). One-hot encoding resolves this by replacing each $M$-category feature column with $M$ binary indicator columns $0/1$, where column $m$ equals $1$ if and only if the patient belongs to category $m$ (so each row's indicator block sums to $1$). Keeping the $5$ continuous features as raw numerical columns and one-hot expanding the $8$ categorical features expands the $13$-column dataset into a $28$-column feature matrix ($200 \times 28$ training, $97 \times 28$ test), listed in Table~\ref{tab:onehot}.
+
+\begin{table}[htbp]
+\centering
+\caption{Columns $X_1$--$X_{28}$ of the expanded feature matrix ($5$ continuous + $23$ one-hot binary indicators).}
+\label{tab:onehot}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{c l | c l | c l | c l}
+\toprule
+Col. & Feature & Col. & Feature & Col. & Feature & Col. & Feature \\
+\midrule
+$X_1$  & \texttt{age} (cont.)  & $X_8$  & \texttt{trestbps} (cont.) & $X_{15}$ & \texttt{thalach} (cont.) & $X_{22}$ & \texttt{ca\_0} \\
+$X_2$  & \texttt{sex\_0}       & $X_9$  & \texttt{chol} (cont.)     & $X_{16}$ & \texttt{exang\_0}        & $X_{23}$ & \texttt{ca\_1} \\
+$X_3$  & \texttt{sex\_1}       & $X_{10}$ & \texttt{fbs\_0}         & $X_{17}$ & \texttt{exang\_1}        & $X_{24}$ & \texttt{ca\_2} \\
+$X_4$  & \texttt{cp\_1}        & $X_{11}$ & \texttt{fbs\_1}         & $X_{18}$ & \texttt{oldpeak} (cont.) & $X_{25}$ & \texttt{ca\_3} \\
+$X_5$  & \texttt{cp\_2}        & $X_{12}$ & \texttt{restecg\_0}     & $X_{19}$ & \texttt{slope\_1}        & $X_{26}$ & \texttt{thal\_3} \\
+$X_6$  & \texttt{cp\_3}        & $X_{13}$ & \texttt{restecg\_1}     & $X_{20}$ & \texttt{slope\_2}        & $X_{27}$ & \texttt{thal\_6} \\
+$X_7$  & \texttt{cp\_4}        & $X_{14}$ & \texttt{restecg\_2}     & $X_{21}$ & \texttt{slope\_3}        & $X_{28}$ & \texttt{thal\_7} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\partitem{5.b Ranking features and selecting the top $K$.}
+Using the training data only, we compute the Pearson correlation coefficient between each column $X_j$ ($j = 1,\dots,28$) and the binary disease variable $D$:
+\begin{equation}
+    \rho_{X_j, D} = \frac{\mathbb{E}\big[(X_j - \mathbb{E}[X_j])(D - \mathbb{E}[D])\big]}{\sqrt{\mathrm{Var}(X_j)\,\mathrm{Var}(D)}}.
+\end{equation}
+(In \texttt{main.m}, any zero-variance training column is assigned $\rho_{X_j,D} = 0$ to avoid \texttt{NaN}, and exact $|\rho_{X_j,D}|$ ties---such as complementary binary pairs \texttt{sex\_1}/\texttt{sex\_0}, \texttt{exang\_1}/\texttt{exang\_0}, \texttt{fbs\_1}/\texttt{fbs\_0}, or the Partition~1 exact complement pair \texttt{cp\_4} and \texttt{thal\_3} at $|\rho| = 0.4857$---are broken deterministically in favor of positive $\rho$.) Table~\ref{tab:corr_rank} lists all $28$ ranked features on Partition~1.
+
+To avoid selecting redundant indicators from the same original feature (and prevent exact collinearity with the intercept when both binary categories are included), we apply the \emph{optional distinct-feature refinement} (\texttt{distinct = true}): iterating down the $|\rho_{X_j,D}|$ ranking, we select at most one column originating from each of the $13$ original features. Because at most $13$ distinct original features exist, we test $K \in \{4, 6, 8, 10, 13\}$ (Table~\ref{tab:selected_p1}).
+
+\begin{table}[htbp]
+\centering
+\caption{Partition~1 feature ranking by $|\rho_{X_j,D}|$ on training data ($n = 200$, \texttt{rng(77316669)}).}
+\label{tab:corr_rank}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabular}{r c l r | r c l r}
+\toprule
+Rank & Col. & Feature & $\rho_{X_j,D}$ & Rank & Col. & Feature & $\rho_{X_j,D}$ \\
+\midrule
+1  & $X_7$    & \texttt{cp\_4}      & $+0.4857$ & 15 & $X_{24}$ & \texttt{ca\_2}      & $+0.2351$ \\
+2  & $X_{26}$ & \texttt{thal\_3}    & $-0.4857$ & 16 & $X_{23}$ & \texttt{ca\_1}      & $+0.1926$ \\
+3  & $X_{28}$ & \texttt{thal\_7}    & $+0.4494$ & 17 & $X_1$    & \texttt{age}        & $+0.1885$ \\
+4  & $X_{22}$ & \texttt{ca\_0}      & $-0.4400$ & 18 & $X_5$    & \texttt{cp\_2}      & $-0.1812$ \\
+5  & $X_{15}$ & \texttt{thalach}    & $-0.4252$ & 19 & $X_9$    & \texttt{chol}       & $+0.1541$ \\
+6  & $X_{17}$ & \texttt{exang\_1}   & $+0.4084$ & 20 & $X_{12}$ & \texttt{restecg\_0} & $-0.1487$ \\
+7  & $X_{16}$ & \texttt{exang\_0}   & $-0.4084$ & 21 & $X_{14}$ & \texttt{restecg\_2} & $+0.1466$ \\
+8  & $X_{19}$ & \texttt{slope\_1}   & $-0.3737$ & 22 & $X_8$    & \texttt{trestbps}   & $+0.1393$ \\
+9  & $X_{18}$ & \texttt{oldpeak}    & $+0.3725$ & 23 & $X_{27}$ & \texttt{thal\_6}    & $+0.0888$ \\
+10 & $X_{20}$ & \texttt{slope\_2}   & $+0.3553$ & 24 & $X_4$    & \texttt{cp\_1}      & $-0.0842$ \\
+11 & $X_6$    & \texttt{cp\_3}      & $-0.3343$ & 25 & $X_{21}$ & \texttt{slope\_3}   & $+0.0326$ \\
+12 & $X_3$    & \texttt{sex\_1}     & $+0.2739$ & 26 & $X_{13}$ & \texttt{restecg\_1} & $+0.0111$ \\
+13 & $X_2$    & \texttt{sex\_0}     & $-0.2739$ & 27 & $X_{11}$ & \texttt{fbs\_1}     & $+0.0057$ \\
+14 & $X_{25}$ & \texttt{ca\_3}      & $+0.2398$ & 28 & $X_{10}$ & \texttt{fbs\_0}     & $-0.0057$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Selected top-$K$ features under the distinct-feature constraint on Partition~1 (\texttt{rng(77316669)}).}
+\label{tab:selected_p1}
+\small
+\begin{tabularx}{\textwidth}{r X}
+\toprule
+$K$ & Selected Features \\
+\midrule
+$4$  & \texttt{cp\_4}, \texttt{thal\_3}, \texttt{ca\_0}, \texttt{thalach} \\
+$6$  & \texttt{cp\_4}, \texttt{thal\_3}, \texttt{ca\_0}, \texttt{thalach}, \texttt{exang\_1}, \texttt{slope\_1} \\
+$8$  & \texttt{cp\_4}, \texttt{thal\_3}, \texttt{ca\_0}, \texttt{thalach}, \texttt{exang\_1}, \texttt{slope\_1}, \texttt{oldpeak}, \texttt{sex\_1} \\
+$10$ & \texttt{cp\_4}, \texttt{thal\_3}, \texttt{ca\_0}, \texttt{thalach}, \texttt{exang\_1}, \texttt{slope\_1}, \texttt{oldpeak}, \texttt{sex\_1}, \texttt{age}, \texttt{chol} \\
+$13$ & \texttt{cp\_4}, \texttt{thal\_3}, \texttt{ca\_0}, \texttt{thalach}, \texttt{exang\_1}, \texttt{slope\_1}, \texttt{oldpeak}, \texttt{sex\_1}, \texttt{age}, \texttt{chol}, \texttt{restecg\_0}, \texttt{trestbps}, \texttt{fbs\_1} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\partitem{5.c Fitting logistic regression using the selected columns.}
+Let $\bm{z}_i \in \mathbb{R}^K$ be the feature vector of patient $i$ formed by the selected $K$ columns. Logistic regression models the disease probability via the sigmoid function $\sigma(u) = (1 + e^{-u})^{-1}$:
+\begin{equation}
+    p_i = P(D_i = 1 \mid \bm{z}_i) = \sigma(b + \bm{w}^\top \bm{z}_i) = \frac{1}{1 + e^{-(b + \bm{w}^\top \bm{z}_i)}},
+\end{equation}
+where $b \in \mathbb{R}$ is the intercept and $\bm{w} \in \mathbb{R}^K$ is the weight vector.
+
+\begin{enumerate}[i.]
+    \item \textbf{Bernoulli PMF form:} Given $\bm{z}_i$, $D_i \sim \mathrm{Bernoulli}(p_i)$, so $P(D_i = 1 \mid \bm{z}_i) = p_i$ and $P(D_i = 0 \mid \bm{z}_i) = 1 - p_i$. Evaluating $p_i^{d_i}(1 - p_i)^{1 - d_i}$ for each binary outcome $d_i \in \{0, 1\}$ gives:
+    \begin{align*}
+        d_i = 1 &\implies p_i^{1}(1 - p_i)^{1 - 1} = p_i \cdot 1 = p_i = P(D_i = 1 \mid \bm{z}_i), \\
+        d_i = 0 &\implies p_i^{0}(1 - p_i)^{1 - 0} = 1 \cdot (1 - p_i) = 1 - p_i = P(D_i = 0 \mid \bm{z}_i).
+    \end{align*}
+    Hence $P(D_i = d_i \mid \bm{z}_i) = p_i^{d_i}(1 - p_i)^{1 - d_i}$ holds for all $d_i \in \{0, 1\}$.
+
+    \item \textbf{Likelihood function:} Assuming the $n$ training patients are mutually independent given their feature vectors $\bm{z}_1, \dots, \bm{z}_n$, the joint probability of observing $(d_1,\dots,d_n)$ factors as their product, with $p_i = \sigma(b + \bm{w}^\top \bm{z}_i)$:
+    \begin{equation}
+        L(\bm{w}, b) = \prod_{i=1}^{n} P(D_i = d_i \mid \bm{z}_i)
+        = \prod_{i=1}^{n} p_i^{d_i}(1 - p_i)^{1 - d_i}.
+    \end{equation}
+
+    \item \textbf{Log-likelihood and justification:} Taking the natural logarithm turns the product into a sum:
+    \begin{equation}
+        \ell(\bm{w}, b) = \log L(\bm{w}, b) = \sum_{i=1}^{n} \Big( d_i \log(p_i) + (1 - d_i)\log(1 - p_i) \Big).
+    \end{equation}
+    Maximizing $\ell(\bm{w}, b)$ makes sense for two reasons. Mathematically, because $\log(\cdot)$ is strictly monotonically increasing on $(0,\infty)$, any $(\bm{w},b)$ that maximizes $\ell(\bm{w},b)$ also maximizes $L(\bm{w},b)$, while replacing a product of $n$ small probabilities with a sum prevents floating-point underflow and simplifies optimization. Statistically, each term rewards assigning high probability to the observed outcome: when $d_i = 1$, $\log(p_i)$ increases toward $0$ as $p_i \to 1$; when $d_i = 0$, $\log(1-p_i)$ increases toward $0$ as $p_i \to 0$, while confident misclassifications incur a steep logarithmic penalty ($\to -\infty$).
+
+    \item \textbf{Parameter estimation via \texttt{glmfit}:} We fit the binomial logit model to $(Z_{\text{train}}, D_{\text{train}})$ via MATLAB's \texttt{glmfit} (maximum likelihood estimation). In the linear predictor $b + \bm{w}^\top \bm{z}_i$, a positive weight $w_m > 0$ increases the log-odds $\log\frac{p_i}{1-p_i}$ (and hence disease probability) when feature $z_{i,m}$ increases, whereas $w_m < 0$ decreases disease probability; the intercept $b$ sets the baseline log-odds when $\bm{z}_i = \bm{0}$. Note that weight magnitudes depend on feature scale: binary indicators (\texttt{cp\_4}, \texttt{thal\_3}, \texttt{ca\_0}, \texttt{sex\_1}) take values in $\{0,1\}$ and have order-unity weights, whereas continuous variables like \texttt{thalach} ($\sim 90$--$200$) have smaller per-unit weights ($\approx -0.0215$ per bpm) that accumulate substantially across their range. Table~\ref{tab:lr_params_p1} lists all fitted parameters on Partition~1.
+
+    \item \textbf{Test-set probability prediction and classification:} Using \texttt{glmval}, we compute $\widehat{p}_i = \sigma(\widehat{b} + \widehat{\bm{w}}^\top \bm{z}_i)$ for each test patient $i \in \{1,\dots,97\}$ and classify $\widehat{D}_i = 1$ if $\widehat{p}_i \ge 0.5$ (equivalently $\widehat{b} + \widehat{\bm{w}}^\top \bm{z}_i \ge 0$) and $\widehat{D}_i = 0$ otherwise.
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Fitted logistic regression intercept $b$ and weights $\bm{w}$ across $K \in \{4,6,8,10,13\}$ on Partition~1 (\texttt{rng(77316669)}).}
+\label{tab:lr_params_p1}
+\small
+\begin{tabular}{l | r r r r r}
+\toprule
+Parameter & $K = 4$ & $K = 6$ & $K = 8$ & $K = 10$ & $K = 13$ \\
+\midrule
+Intercept $b$        & $+4.1442$ & $+2.4561$ & $+1.1341$ & $-0.6361$ & $-3.2232$ \\
+\texttt{cp\_4}       & $+1.3133$ & $+1.2067$ & $+1.3000$ & $+1.3033$ & $+1.2738$ \\
+\texttt{thal\_3}     & $-1.6339$ & $-1.4211$ & $-0.9063$ & $-0.8462$ & $-0.7872$ \\
+\texttt{ca\_0}       & $-1.5918$ & $-1.8393$ & $-1.9500$ & $-1.8932$ & $-2.3089$ \\
+\texttt{thalach}     & $-0.0215$ & $-0.0076$ & $-0.0078$ & $-0.0091$ & $-0.0088$ \\
+\texttt{exang\_1}    & --        & $+0.6881$ & $+0.6668$ & $+0.6793$ & $+0.7861$ \\
+\texttt{slope\_1}    & --        & $-1.2200$ & $-1.0943$ & $-1.1488$ & $-1.3307$ \\
+\texttt{oldpeak}     & --        & --        & $+0.2585$ & $+0.2207$ & $+0.1625$ \\
+\texttt{sex\_1}      & --        & --        & $+1.1644$ & $+1.4565$ & $+1.7691$ \\
+\texttt{age}         & --        & --        & --        & $+0.0013$ & $-0.0153$ \\
+\texttt{chol}        & --        & --        & --        & $+0.0067$ & $+0.0071$ \\
+\texttt{restecg\_0}  & --        & --        & --        & --        & $-0.2580$ \\
+\texttt{trestbps}    & --        & --        & --        & --        & $+0.0280$ \\
+\texttt{fbs\_1}      & --        & --        & --        & --        & $-0.9798$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\partitem{5.d Effect of $K$ and alternative random partition.}
+Table~\ref{tab:lr_k_p1} summarizes Partition~1 log-likelihoods, test accuracies, and confusion-matrix entries across $K \in \{4,6,8,10,13\}$. As expected, training log-likelihood increases monotonically with $K$ ($-86.2027 \to -71.9497$) because larger models fit the training set more closely. However, test accuracy peaks at \textbf{$K = 4$} with \textbf{$90.72\%$ ($88/97$)} (TN $= 47$, FP $= 2$, FN $= 7$, TP $= 41$, Table~\ref{tab:cm_p1_lr}), showing that the top four features (\texttt{cp\_4}, \texttt{thal\_3}, \texttt{ca\_0}, \texttt{thalach}) capture most predictive signal while weakly correlated predictors (\texttt{age}, \texttt{chol}, \texttt{trestbps}, \texttt{fbs\_1}) add mild overfitting variance.
+
+Repeating the entire Phase~5 pipeline on Partition~2 (\texttt{rng(33331111)}) produces a slightly reordered distinct-feature list:
+\begin{itemize}
+    \item $K = 4$: \texttt{thal\_3}, \texttt{cp\_4}, \texttt{ca\_0}, \texttt{slope\_1}; \quad
+          $K = 6$: adds \texttt{exang\_1}, \texttt{thalach}; \quad
+          $K = 8$: adds \texttt{oldpeak}, \texttt{sex\_1};
+    \item $K = 10$: adds \texttt{age}, \texttt{restecg\_0}; \quad
+          $K = 13$: adds \texttt{trestbps}, \texttt{chol}, \texttt{fbs\_0}.
+\end{itemize}
+As shown in Table~\ref{tab:lr_k_p2}, training log-likelihood again increases monotonically ($-70.5034 \to -59.1345$), while test accuracy peaks at \textbf{$K = 10$} with \textbf{$85.57\%$ ($83/97$)} (TN $= 45$, FP $= 8$, FN $= 6$, TP $= 38$, Table~\ref{tab:cm_p2_lr}), with $K = 4, 6, 8$ close behind at $84.54\%$. On a $97$-patient test set where a single patient shifts accuracy by $1.03\%$, the exact optimal $K$ varies across splits, yet two core conclusions remain unchanged: logistic regression outperforms all PMF-based models on both partitions, and selecting a moderate subset of top-correlated features ($K \le 10$) equals or beats using all $13$ features ($K = 13$).
+
+\begin{table}[htbp]
+\centering
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Partition~1 Logistic Regression across $K$ (\texttt{rng(77316669)}).}
+\label{tab:lr_k_p1}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{r | r c | c c c c}
+\toprule
+$K$ & $\ell(\bm{w},b)$ & Test Acc.\ & TN & FP & FN & TP \\
+\midrule
+$\mathbf{4}$ & $-86.2027$ & $\mathbf{90.72\%}$ ($88/97$) & $47$ & $2$ & $7$ & $41$ \\
+$6$  & $-80.9697$ & $86.60\%$ ($84/97$) & $47$ & $2$ & $11$ & $37$ \\
+$8$  & $-76.8595$ & $89.69\%$ ($87/97$) & $46$ & $3$ & $7$ & $41$ \\
+$10$ & $-75.4711$ & $86.60\%$ ($84/97$) & $44$ & $5$ & $8$ & $40$ \\
+$13$ & $-71.9497$ & $88.66\%$ ($86/97$) & $46$ & $3$ & $8$ & $40$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Partition~2 Logistic Regression across $K$ (\texttt{rng(33331111)}).}
+\label{tab:lr_k_p2}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{r | r c | c c c c}
+\toprule
+$K$ & $\ell(\bm{w},b)$ & Test Acc.\ & TN & FP & FN & TP \\
+\midrule
+$4$  & $-70.5034$ & $84.54\%$ ($82/97$) & $44$ & $9$ & $6$ & $38$ \\
+$6$  & $-69.0970$ & $84.54\%$ ($82/97$) & $44$ & $9$ & $6$ & $38$ \\
+$8$  & $-64.7630$ & $84.54\%$ ($82/97$) & $45$ & $8$ & $7$ & $37$ \\
+$\mathbf{10}$ & $-64.7613$ & $\mathbf{85.57\%}$ ($83/97$) & $45$ & $8$ & $6$ & $38$ \\
+$13$ & $-59.1345$ & $83.51\%$ ($81/97$) & $44$ & $9$ & $7$ & $37$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Confusion matrix for best Partition~1 Logistic Regression ($K = 4$, Acc.\ $= 90.72\%$).}
+\label{tab:cm_p1_lr}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l | c c | c}
+\toprule
+ & Pred.\ $\widehat{D}=0$ & Pred.\ $\widehat{D}=1$ & Total \\
+\midrule
+True $D=0$ & $\mathbf{47}$ (TN) & $2$ (FP) & $49$ \\
+True $D=1$ & $7$ (FN) & $\mathbf{41}$ (TP) & $48$ \\
+\midrule
+Total      & $54$ & $43$ & $\mathbf{97}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\caption{Confusion matrix for best Partition~2 Logistic Regression ($K = 10$, Acc.\ $= 85.57\%$).}
+\label{tab:cm_p2_lr}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l | c c | c}
+\toprule
+ & Pred.\ $\widehat{D}=0$ & Pred.\ $\widehat{D}=1$ & Total \\
+\midrule
+True $D=0$ & $\mathbf{45}$ (TN) & $8$ (FP) & $53$ \\
+True $D=1$ & $6$ (FN) & $\mathbf{38}$ (TP) & $44$ \\
+\midrule
+Total      & $51$ & $46$ & $\mathbf{97}$ \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{table}
+
+\partitem{5.e Comparison with PMF-based classifiers.}
+Table~\ref{tab:master_comparison} compiles all four classifiers across both random partitions. Logistic regression achieves the highest test accuracy on both Partition~1 ($90.72\%$ at $K=4$) and Partition~2 ($85.57\%$ at $K=10$), followed by $13$-feature Naive Bayes ($86.60\%$ and $82.47\%$), $4$-feature Naive Bayes ($78.35\%$ and $77.32\%$), and the $4$-feature Joint PMF classifier ($79.38\%$ and $74.23\%$).
+
+\begin{table}[htbp]
+\centering
+\caption{Master comparison of test accuracy across all classifiers on Partition~1 (\texttt{rng(77316669)}) and Partition~2 (\texttt{rng(33331111)}).}
+\label{tab:master_comparison}
+\footnotesize
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{l c c r}
+\toprule
+Classifier / Setting & Partition~1 (\texttt{77316669}) & Partition~2 (\texttt{33331111}) & Diff.\ (P2 $-$ P1) \\
+\midrule
+Phase~2: Joint PMF ($4$ features, $32$ states) & $79.38\%$ ($77/97$) & $74.23\%$ ($72/97$) & $-5.15\%$ \\
+Phase~3: Naive Bayes ($4$ features)            & $78.35\%$ ($76/97$) & $77.32\%$ ($75/97$) & $-1.03\%$ \\
+Phase~4: Naive Bayes ($13$ features, binned)   & $86.60\%$ ($84/97$) & $82.47\%$ ($80/97$) & $-4.12\%$ \\
+Phase~5: Logistic Regression ($K = 4$)         & $\mathbf{90.72\%}$ ($88/97$) & $84.54\%$ ($82/97$) & $-6.19\%$ \\
+Phase~5: Logistic Regression ($K = 6$)         & $86.60\%$ ($84/97$) & $84.54\%$ ($82/97$) & $-2.06\%$ \\
+Phase~5: Logistic Regression ($K = 8$)         & $89.69\%$ ($87/97$) & $84.54\%$ ($82/97$) & $-5.15\%$ \\
+Phase~5: Logistic Regression ($K = 10$)        & $86.60\%$ ($84/97$) & $\mathbf{85.57\%}$ ($83/97$) & $-1.03\%$ \\
+Phase~5: Logistic Regression ($K = 13$)        & $88.66\%$ ($86/97$) & $83.51\%$ ($81/97$) & $-5.15\%$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+These performance differences arise directly from how each method represents and estimates probabilities:
+\begin{enumerate}[1.]
+    \item \textbf{Generative vs.\ discriminative modeling:} Joint PMF and Naive Bayes are \emph{generative} classifiers: they estimate class-conditional distributions $P(\bm{X} \mid D)$ and priors $P(D)$, then invert them via Bayes' rule. Logistic regression is \emph{discriminative}: it directly models the conditional posterior $P(D = 1 \mid \bm{z}) = \sigma(b + \bm{w}^\top \bm{z})$ by maximizing conditional log-likelihood, concentrating all parameters on the classification boundary rather than modeling the input distribution $P(\bm{X})$.
+    \item \textbf{Feature interactions and weighting:} Joint PMF captures arbitrary dependencies among $4$ features without weighting, but suffers from combinatorial sparsity ($32$ states from $200$ samples). Naive Bayes eliminates sparsity by assuming conditional independence, yet treats every feature with equal implicit structural weight and cannot down-weight redundant correlated features. Logistic regression jointly fits continuous weights $\bm{w}$, automatically accounting for correlations among selected features and scaling each predictor's contribution.
+    \item \textbf{Handling continuous measurements:} $13$-feature Naive Bayes discretizes continuous variables (\texttt{age}, \texttt{trestbps}, \texttt{chol}, \texttt{thalach}, \texttt{oldpeak}) into $3$ coarse tertile bins, discarding within-bin magnitude differences (e.g., $\texttt{oldpeak} = 1.5$ vs.\ $5.6$). Logistic regression retains continuous features directly in linear combination with one-hot categorical indicators, preserving fine-grained numerical information.
+\end{enumerate}
+
+% =========================================================================
+% AI USAGE STATEMENT
+% =========================================================================
+\section*{AI Usage Statement}
+
+AI assistant tools were used during this project for conceptual clarification of probabilistic derivations, debugging and refining the MATLAB implementation (\texttt{main.m}) for reproducibility, numerical stability (log-space scoring, zero-variance guard, and deterministic correlation tie-breaking), and structuring and typesetting the \LaTeX{} report. All mathematical derivations, MATLAB scripts, numerical outputs, and interpretations were reviewed, executed, and verified by the authors, who take full responsibility for the submitted work.
+
+\end{document}
